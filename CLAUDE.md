@@ -8,7 +8,8 @@ You are picking up **Neighborhood Triangulation Watch**, an open-source, self-ho
 |---|---|---|
 | 1 | Server, TDOA engine, federation, simulator, dashboard, Docker, auto-updates, legal, wiki | ✅ done, 17 tests passing |
 | 1+ | Neighbour kits (Bluetooth setup, owners), relay mesh, WireGuard VPN, 19 sound types | ✅ server side done |
-| 2 | `/flasher` (ESP Web Tools at `/flash`) + `/firmware` (PlatformIO, ESP32-S3) | ⏳ **next** |
+| 2a | Browser flasher: **Flash** tab in the admin console (`/flash` redirects there) | ✅ done, NVS image byte-checked vs Espressif's tool |
+| 2b | `/firmware` (PlatformIO, pure ESP-IDF 5.5, ESP32-S3) | ✅ builds; detectors host-tested. ⏳ relay mesh, WireGuard, real-hardware test, power measurement |
 | 3 | `/android-app` (Kotlin + Compose), `/hardware-guides`, calibration schema, final docs | ⏳ |
 
 **Not yet verified:** the Docker images (`server/Dockerfile`, `vpn/Dockerfile`) and `docker compose up` have never been built, because the previous environment had no Docker. Build and run them early.
@@ -18,8 +19,11 @@ You are picking up **Neighborhood Triangulation Watch**, an open-source, self-ho
 ```bash
 cd server && pip install -r requirements-dev.txt
 uvicorn app.main:app --reload                 # API + dashboard on :8000
-pytest -q                                     # 17 tests, incl. a ~10 s real-time simulator run
+pytest -q                                     # 22 tests, incl. a ~10 s real-time simulator run
 cd frontend && npm install && npm run dev     # hot-reload dashboard on :5173
+npm test                                      # NVS image vs Espressif's nvs_partition_gen (golden file)
+cd firmware && pio run                        # firmware build (ESP-IDF 5.5 via pioarduino 55.03.39)
+python firmware/test/host/run.py              # detector tests on a PC (gcc/clang, or pip install ziglang)
 docker compose up -d                          # full stack; add --profile vpn for WireGuard
 ```
 
@@ -30,6 +34,8 @@ First run: open `/admin`, accept the Terms, set a password, then use the **Simul
 - `server/app/engine.py`: start here. Its header explains the data flow (ingest → group → solve → store → broadcast).
 - `server/app/catalog.py`: every sound type.
 - `server/app/kits.py`, `vpn.py`, `api_ext.py`: neighbour kits, owners, Bluetooth rules, relay, VPN.
+- `firmware/src/main.c`: firmware entry; its note lists every module. `docs/wiki/Firmware.md` explains the design.
+- `server/frontend/src/admin/flasher/`: the Flash tab. `layout.ts` holds the flash offsets that must match `firmware/partitions.csv`.
 - `docs/wiki/`: GitHub Wiki source (19+ pages). **The firmware contract is `docs/wiki/Node-Telemetry-Protocol.md`.** Phase 2 must implement it exactly.
 - Every module opens with a **NOTE FOR CONTRIBUTORS** block. Keep these accurate, and add one to every new file (the owner asked for notes in code for coders).
 
@@ -40,7 +46,7 @@ First run: open `/admin`, accept the Terms, set a password, then use the **Simul
 3. Wi-Fi passwords go phone → node over BLE only, never to the server. Owners' Bluetooth passwords stay on the node.
 4. Never show "speeding"; use "Fast vehicle (~N km/h)". Gunshot labels are classifications, not facts.
 5. Every public screen keeps the "Not an emergency service. Call 911." notice.
-6. **Keep the repo owner's personal name, brand and GitHub username out of all files.** Use `your-org` placeholders, and keep commits under the identity "Neighborhood Triangulation Watch contributors". The licence is MIT, credited to "Neighborhood Triangulation Watch project contributors".
+6. **Keep the repo owner's personal name, brand and GitHub username out of all files.** Use `your-org` placeholders, and commit under the author name "Neighborhood Triangulation Watch" (owner decision 2026-12-20; earlier commits say "... contributors"). The licence is MIT, credited to "Neighborhood Triangulation Watch project contributors".
 7. Simulated nodes are never forwarded to federation peers.
 
 ## Working style the owner prefers
@@ -52,16 +58,20 @@ First run: open `/admin`, accept the Terms, set a password, then use the **Simul
 
 ## Phase 2 plan (next)
 
-### `/flasher`: served at `/flash`
-- React/Vite page using **ESP Web Tools** (Web Serial, Chromium only).
-- Flow: admin logs in → picks or creates a kit → `POST /api/admin/nodes/{id}/flash-bundle` (rotates the device token and returns server URL, token, BLE settings, relay mesh, VPN config and sticker) → flashes the firmware `.bin` → writes the bundle to NVS over serial (Improv-Serial or a small serial protocol) → offers to print the sticker.
-- Build output is copied into the image as `server/flasher_dist` (`main.py` already mounts it at `/flash` if present).
+### Flasher (done): see `docs/wiki/Flashing-Nodes.md`
+- Owner decisions (2026-12-20): the flasher lives **in the dashboard** (same GUI and login, not a separate app); settings are written as an **NVS partition image** built in the browser, not over a serial protocol.
+- Uses esptool-js directly (ESP Web Tools' library) so the token is rotated only after an ESP32-S3 is connected.
+- Flash map: factory image at `0x0`, `ntwcfg` NVS (namespace `ntw`: `ver`, `node_id`, `token`, `server_url`, `cfg` JSON, `flashed_at`) at `0x12000`, size `0x6000`. Chip is erased first.
+- Needs `firmware-X.Y.Z-factory.bin` (+ `.sha256`) in releases; the updater publishes it next to the OTA `.bin`.
 
-### `/firmware`: PlatformIO, `esp32-s3-devkitc-1`, Arduino + ESP-IDF
+### `/firmware`: PlatformIO, `esp32-s3-devkitc-1`, **pure ESP-IDF 5.x** (owner decision 2026-12-20: no Arduino)
+- **Partitions (must match `layout.ts`):** `nvs` 0x9000/0x6000 (runtime: Wi-Fi, owner BLE password, latest cfg), `otadata` 0xF000/0x2000, `phy_init` 0x11000/0x1000, `ntwcfg` 0x12000/0x6000 (read-only factory settings), `ota_0` 0x20000/0x380000, `ota_1` 0x3A0000/0x380000. 8 MB flash minimum.
+- Read `ntwcfg` at boot; a heartbeat reply's config overrides it (store in `nvs`). BLE "Reset" wipes `nvs` only.
 - **Pins (verified):** INMP441 WS=4, SCK=5, SD=6, L/R→GND, VDD→3V3 only. NEO-6M TX→GPIO18 (UART1 RX), RX→GPIO17 (UART1 TX), PPS→GPIO7 (interrupt).
 - **Clock:** PPS interrupt disciplines a µs counter to UTC. Timestamp I2S DMA buffers against it. If there's no fix, fall back to the registered address (presence/heatmap mode).
 - **Detectors (RAM only):** 2 s sliding siren window (FFT + pitch tracking; emit peak/trough **landmarks** with µs times), 50 ms impulse window (onset before clipping), vehicle/ambient classifier hooks (Edge Impulse). Report only types in `enabled_types` from the heartbeat.
 - **Heartbeat every 60 s** (`/api/nodes/heartbeat`). Apply `ble`, `relay` and `vpn` from the reply.
+- **As built (2026-12-20):** master-window sessions use the hex PBKDF2 hash as the security-1 password (app derives it from salt/iter in the proto-ver caps); master recovery = power-cycle and connect inside the window, because a security-1 session takes one password. Bangs are all sent as `impulsive_bang` until a trained model is added. See `docs/wiki/Firmware.md`.
 - **BLE provisioning** (ESP-IDF unified provisioning, Espressif-compatible QR): pairing window `window_s` after boot (`open` = no password, `master` = PBKDF2-check the master hash). Afterwards accept the owner password, which defaults to `default_password` (the sticker code). Owner can change the BLE password and **Reset** (wipe Wi-Fi + BLE password).
 - **Relay mesh:** ESP-Mesh-Lite with `mesh_id`/`mesh_key`. Act as parent only if `may_relay`, respect `max_hops`, and report `uplink/parent_node/hops/relay_children` in the heartbeat.
 - **VPN:** on-device WireGuard (e.g. `esp_wireguard`). When `vpn.enabled`, send detections to `vpn.server_url` through the tunnel.

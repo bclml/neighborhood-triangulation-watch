@@ -2,7 +2,7 @@
 //
 // Typical operator flow (see wiki "Neighbour Node Setup"):
 //   1. "Create kits" -> N nodes with device tokens (shown once)
-//   2. Flash each node (Phase 2 flasher at /flash) and print stickers
+//   2. Flash each node ("Flash" tab, also at /flash) and print stickers
 //   3. Hand nodes to neighbours; they set Wi-Fi from the app over Bluetooth
 //   4. Watch them come online here: owner, link (Wi-Fi / relay), VPN state
 import { useState } from "react";
@@ -21,7 +21,9 @@ function vpnText(n: AdminNode): string {
   return n.vpn_handshake_age_s < 180 ? "up" : `stale ${Math.round(n.vpn_handshake_age_s / 60)}m`;
 }
 
-export function NodesPanel({ nodes, reload, picked }: { nodes: AdminNode[]; reload: () => void; picked: [number, number] | null }) {
+export function NodesPanel({ nodes, reload, picked, onFlash }: {
+  nodes: AdminNode[]; reload: () => void; picked: [number, number] | null; onFlash: (id: string) => void;
+}) {
   const [count, setCount] = useState(5);
   const [prefix, setPrefix] = useState("Kit");
   const [created, setCreated] = useState<{ id: string; token: string; ble_name: string }[] | null>(null);
@@ -102,7 +104,7 @@ export function NodesPanel({ nodes, reload, picked }: { nodes: AdminNode[]; relo
         </div>
         {created && (
           <div className="text-xs bg-emerald-950 border border-emerald-800 rounded p-2 space-y-1 break-all">
-            <div>Created. Device tokens are shown <b>once</b>. The flasher writes them to each node.</div>
+            <div>Created. Device tokens are shown <b>once</b>. You don't need to copy them: the Flash tab issues a fresh token as it flashes each node.</div>
             {created.map((k) => (
               <div key={k.id}><b>{k.id}</b> {k.ble_name && `(${k.ble_name})`}: <code className="text-emerald-300">{k.token}</code></div>
             ))}
@@ -179,6 +181,7 @@ export function NodesPanel({ nodes, reload, picked }: { nodes: AdminNode[]; relo
                   {n.firmware && <> · Firmware {n.firmware}</>}
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  <button className="btn-secondary !py-1" onClick={() => onFlash(n.id)}>Flash</button>
                   <a className="btn-secondary !py-1" href={`/admin/stickers?ids=${n.id}`} target="_blank" rel="noreferrer">Sticker</a>
                   <button className="btn-secondary !py-1" onClick={() => downloadVpn(n.id)}>VPN config</button>
                   {n.claimed && <button className="btn-secondary !py-1" onClick={() => act(n.id, "release", "Remove the current owner? Their app loses access to this node.")}>Release owner</button>}

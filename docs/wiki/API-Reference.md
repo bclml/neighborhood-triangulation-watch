@@ -72,7 +72,8 @@ See [[Federation]].
 | PATCH | `/api/admin/nodes/{id}` | Name, `vpn_enabled`, `relay_admin`, clear overrides |
 | POST | `/api/admin/nodes/{id}/release` | Remove the owner |
 | POST | `/api/admin/nodes/{id}/rotate-codes` | New sticker + claim code |
-| POST | `/api/admin/nodes/{id}/flash-bundle` | Everything the flasher writes (rotates the token) |
+| GET | `/api/admin/flasher` | Flash tab defaults: `server_url` for nodes, `server_url_problem` (e.g. localhost), published factory `firmware` |
+| POST | `/api/admin/nodes/{id}/flash-bundle` | Optional `{server_url}`. Everything the flasher writes (rotates the token). Loopback URLs → 422 |
 | GET | `/api/admin/nodes/{id}/vpn-config` | WireGuard config text |
 | GET | `/api/admin/vpn` | Tunnel status and share string |
 | GET | `/api/admin/relay` | Relay links for the map |

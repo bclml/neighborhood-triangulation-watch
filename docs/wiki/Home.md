@@ -2,9 +2,15 @@
 
 **Neighborhood Triangulation Watch** is a self-hosted, open-source network that triangulates neighbourhood sounds. Small ESP32-S3 sensor nodes hear sirens, bangs and vehicle noise. A neighbourhood server locates each sound with GPS-timed triangulation and shows it live on a map. **No audio is ever recorded or sent.**
 
-![Live public map with a siren track](images/public-map-siren.png)
+![How it works: sensors at neighbours' homes hear a bang, GPS-timed arrival times locate it where the timing curves cross, and a siren is tracked along the street. Sensors send only numbers, never audio.](images/overview.png)
 
 > ⚠️ **Not an emergency service.** In an emergency, call 911. Detections can be wrong. Read the [[Privacy and Legal]] page before deploying.
+
+## What it looks like
+
+The live public map: a siren tracked through the neighbourhood (simulator, real street map).
+
+![Live public map with a siren track](images/public-map-siren.png)
 
 ## Start here
 

@@ -29,7 +29,7 @@ Set `UPDATE_REPO=owner/repo` in `.env`. Forks should point it at their own relea
 
 ## Safety
 
-- A firmware file is published to nodes **only** if its SHA-256 matches the checksum file from the same release. Downloads are written to a temporary file and swapped in atomically.
+- A firmware file is published to nodes **only** if its SHA-256 matches the checksum file from the same release. The same applies to the optional `firmware-X.Y.Z-factory.bin` (full image for the [[Flashing Nodes|Flash tab]]); OTA always uses the plain `firmware-X.Y.Z.bin`. Downloads are written to a temporary file and swapped in atomically.
 - Nodes verify the SHA-256 again before flashing and keep the previous firmware if the new one fails to boot (ESP32 dual OTA partitions, Phase 2).
 - Watchtower only touches containers labelled for it, so other containers on the machine are left alone.
 

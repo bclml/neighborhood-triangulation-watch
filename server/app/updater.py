@@ -45,7 +45,10 @@ log = logging.getLogger(__name__)
 UPDATE_REPO = os.environ.get("UPDATE_REPO", "")          # e.g. "your-org/neighborhood-triangulation-watch"
 SERVER_VERSION = os.environ.get("APP_VERSION", "0.1.0-dev")
 CHECK_EVERY_S = 24 * 3600
-FIRMWARE_ASSET = re.compile(r"^firmware-(?P<ver>[\w.\-]+)\.bin$")
+# OTA app image, e.g. firmware-1.2.0.bin (never the -factory image).
+FIRMWARE_ASSET = re.compile(r"^firmware-(?P<ver>[\w.\-]+?)(?<!-factory)\.bin$")
+# Full image for the browser flasher (bootloader + partition table + app).
+FACTORY_ASSET = "firmware-{ver}-factory.bin"
 
 
 def _version_key(v: str) -> tuple:
@@ -110,23 +113,36 @@ class Updater:
         ver, name = max(bins, key=lambda b: _version_key(b[0]))
         if ver == self._current_firmware():
             return
+        folder = config.DATA_DIR / "firmware"
+        folder.mkdir(parents=True, exist_ok=True)
+        actual = await self._fetch_verified(client, assets, name, folder)
+        if not actual:
+            return
+        manifest = {"version": ver, "file": name, "sha256": actual}
+        # The factory image is optional: without it OTA still works, only the Flash tab needs a local file.
+        factory = FACTORY_ASSET.format(ver=ver)
+        if factory in assets and (fsha := await self._fetch_verified(client, assets, factory, folder)):
+            manifest.update(factory=factory, factory_sha256=fsha)
+        mtmp = folder / "manifest.json.part"
+        mtmp.write_text(json.dumps(manifest))
+        mtmp.replace(folder / "manifest.json")
+        self.status["firmware_version"] = ver
+        log.info("published firmware %s to nodes", ver)
+
+    @staticmethod
+    async def _fetch_verified(client: httpx.AsyncClient, assets: dict, name: str, folder) -> str | None:
+        """Download one release asset, check it against its .sha256 file, store it atomically."""
         sha_name = name + ".sha256"
         if sha_name not in assets:
             log.warning("firmware %s has no checksum file; not publishing", name)
-            return
+            return None
         expected = (await client.get(assets[sha_name])).text.split()[0].lower()
         blob = (await client.get(assets[name])).content
         actual = hashlib.sha256(blob).hexdigest()
         if actual != expected:
             log.error("firmware %s checksum mismatch; NOT publishing", name)
-            return
-        folder = config.DATA_DIR / "firmware"
-        folder.mkdir(parents=True, exist_ok=True)
+            return None
         tmp = folder / (name + ".part")
         tmp.write_bytes(blob)
         tmp.replace(folder / name)                     # atomic: nodes never see a half file
-        mtmp = folder / "manifest.json.part"
-        mtmp.write_text(json.dumps({"version": ver, "file": name, "sha256": actual}))
-        mtmp.replace(folder / "manifest.json")
-        self.status["firmware_version"] = ver
-        log.info("published firmware %s to nodes", ver)
+        return actual

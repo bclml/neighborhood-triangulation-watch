@@ -7,7 +7,8 @@ To add a sound type:
   1. Add an entry below (pick the right `kind`).
   2. Add the same key to `EVENT_LABELS` / `EVENT_COLORS` in
      server/frontend/src/api.ts.
-  3. Teach the firmware classifier to emit it (Phase 2), and add a simulator
+  3. Add it to firmware/src/catalog.c (same order), teach the firmware
+     classifier to emit it (firmware/src/classifier.c), and add a simulator
      scenario if useful.
 
 `kind` decides how the engine locates the sound:

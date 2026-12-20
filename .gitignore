@@ -21,3 +21,8 @@ android-app/.gradle/
 *.apk
 local.properties
 *.tsbuildinfo
+# Local Claude Code preview config
+.claude/
+# ESP-IDF generated config (sdkconfig.defaults is the source)
+firmware/sdkconfig.*
+firmware/managed_components/

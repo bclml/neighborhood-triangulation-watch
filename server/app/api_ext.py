@@ -9,6 +9,7 @@ Admin (Bearer session token)
     PATCH /api/admin/nodes/{id}                   name, VPN override, relay override
     POST  /api/admin/nodes/{id}/release           force-release an owner
     POST  /api/admin/nodes/{id}/rotate-codes      new sticker + claim code (reprint)
+    GET   /api/admin/flasher                      flasher defaults: server URL for nodes, published firmware
     POST  /api/admin/nodes/{id}/flash-bundle      everything the flasher burns in (rotates token)
     GET   /api/admin/nodes/{id}/vpn-config        WireGuard config text for the node
     GET   /api/admin/vpn                          VPN status, handshakes, share string
@@ -29,6 +30,10 @@ from __future__ import annotations
 from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
+
+import ipaddress
+import json
+from urllib.parse import urlparse
 
 from . import auth, config
 
@@ -121,11 +126,56 @@ def rotate_codes(request: Request, node_id: str):
     return c.kits.sticker(_node(c, node_id), server_url(request))
 
 
+def url_problem(url: str) -> str | None:
+    """Why a node could NOT use this server URL (None if it looks fine).
+
+    The flasher runs in the admin's browser, often on the server itself at
+    http://localhost. Burning "localhost" into a node would point it at
+    itself, so the flasher shows this warning and lets the admin type the
+    address nodes should use (or set PUBLIC_URL).
+    """
+    u = urlparse(url)
+    if u.scheme not in ("http", "https") or not u.hostname:
+        return "Must start with http:// or https:// and include a host name."
+    host = u.hostname
+    if host == "localhost" or host.endswith(".localhost"):
+        return "Nodes can't reach 'localhost'. Use this server's LAN address or public name."
+    try:
+        ip = ipaddress.ip_address(host)
+        if ip.is_loopback or ip.is_unspecified:
+            return "Nodes can't reach a loopback address. Use this server's LAN address or public name."
+    except ValueError:
+        pass
+    return None
+
+
+class FlashBundleIn(BaseModel):
+    # Address the node will use to reach this server. Default: PUBLIC_URL or the address the browser used.
+    server_url: str | None = Field(None, max_length=200)
+
+
+@router.get("/api/admin/flasher", dependencies=[auth.AdminDep])
+def flasher_info(request: Request):
+    """Defaults for the Flash tab in the admin console."""
+    url = server_url(request)
+    mf = config.DATA_DIR / "firmware" / "manifest.json"
+    firmware = None
+    if mf.exists():
+        m = json.loads(mf.read_text())
+        if m.get("factory"):
+            firmware = {"version": m["version"], "url": f"/api/firmware/download/{m['factory']}",
+                        "sha256": m.get("factory_sha256")}
+    return {"server_url": url, "server_url_problem": url_problem(url), "firmware": firmware}
+
+
 @router.post("/api/admin/nodes/{node_id}/flash-bundle", dependencies=[auth.AdminDep])
-def flash_bundle(request: Request, node_id: str):
+def flash_bundle(request: Request, node_id: str, body: FlashBundleIn | None = None):
     c = ctx(request)
     _node(c, node_id)
-    bundle = c.kits.flash_bundle(node_id, server_url(request))
+    url = (body.server_url.strip().rstrip("/") if body and body.server_url else "") or server_url(request)
+    if body and body.server_url and (problem := url_problem(url)):
+        raise HTTPException(status_code=422, detail=problem)
+    bundle = c.kits.flash_bundle(node_id, url)
     c.vpn.apply()
     return bundle
 

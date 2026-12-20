@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import auth, config
@@ -125,14 +125,11 @@ def create_app(data_dir: Path | None = None, start_background: bool = True) -> F
     def healthz():
         return {"ok": True}
 
-    # --- /flash: Phase 2 builds the real flasher into /flasher/dist ----------
-    flasher_dist = Path(__file__).resolve().parent.parent / "flasher_dist"
-    if flasher_dist.exists():
-        app.mount("/flash", StaticFiles(directory=flasher_dist, html=True), name="flash")
-    else:
-        @app.get("/flash", response_class=HTMLResponse)
-        def flash_placeholder():
-            return "<h1>Browser flasher</h1><p>Coming in Phase 2.</p>"
+    # --- /flash: the browser flasher is the "Flash" tab of the admin console --
+    @app.get("/flash", include_in_schema=False)
+    @app.get("/flash/", include_in_schema=False)
+    def flash_redirect():
+        return RedirectResponse("/admin?tab=flash")
 
     # --- React dashboard (single-page app with client-side routing) ---------
     dist = config.FRONTEND_DIST
@@ -142,9 +139,11 @@ def create_app(data_dir: Path | None = None, start_background: bool = True) -> F
         @app.get("/{path:path}", include_in_schema=False)
         def spa(path: str):
             f = (dist / path).resolve()
-            if path and f.is_file() and dist.resolve() in f.parents:
+            if path and f.is_file() and dist.resolve() in f.parents and f.name != "index.html":
                 return FileResponse(f)
-            return FileResponse(dist / "index.html")
+            # index.html must be re-checked on every load, or browsers keep running an
+            # old dashboard after an update (the /assets files are content-hashed).
+            return FileResponse(dist / "index.html", headers={"Cache-Control": "no-cache"})
     return app
 
 

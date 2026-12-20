@@ -2,6 +2,8 @@
 
 **A self-hosted, open-source network that triangulates neighbourhood sounds.** Cheap ESP32-S3 sensor nodes listen for emergency sirens, fireworks and gunshots, *without ever recording audio*. A small server on a PC or Raspberry Pi locates each sound with GPS-timed triangulation (TDOA) and shows it live on a map, a web dashboard and an Android app. Neighbouring servers can connect to each other to cover a whole area.
 
+![How it works: sensors hear a bang, GPS-timed arrival times locate it, a siren is tracked along the street. Sensors send only numbers, never audio.](docs/wiki/images/overview.png)
+
 > ⚠️ **Not an emergency service.** In an emergency, call 911. Detections can be wrong. See [TERMS_OF_USE.md](TERMS_OF_USE.md).
 
 📖 **Full documentation lives in the [project Wiki](../../wiki)**.
@@ -52,8 +54,8 @@ cd server && pytest -q                                                          
 | `server/` | FastAPI backend, TDOA engine, federation, simulator, auto-updater | ✅ Phase 1 |
 | `server/frontend/` | React + TypeScript + Tailwind + Leaflet dashboard (PWA) | ✅ Phase 1 |
 | `vpn/` | WireGuard sidecar container (compose profile `vpn`) | ✅ Phase 1 |
-| `flasher/` | Browser firmware flasher at `/flash` (ESP Web Tools) | Phase 2 |
-| `firmware/` | PlatformIO ESP32-S3 firmware | Phase 2 |
+| `server/frontend/src/admin/flasher/` | Browser flasher: the admin console's **Flash** tab (`/flash`) | ✅ Phase 2 |
+| `firmware/` | ESP-IDF 5.5 ESP32-S3 firmware (PlatformIO) | ✅ Phase 2 (relay mesh + WireGuard pending) |
 | `android-app/` | Kotlin + Jetpack Compose companion app | Phase 3 |
 | `hardware-guides/` | Print-ready wiring and assembly guides | Phase 3 |
 | `calibration-samples/` | Schema for community calibration submissions | Phase 3 |

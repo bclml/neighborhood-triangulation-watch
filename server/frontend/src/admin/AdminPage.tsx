@@ -1,5 +1,5 @@
 // Admin area: first-run setup (with Terms acceptance), login, and tabs.
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { api, ServerInfo, session, TrackerEvent } from "../api";
 import EventList from "../components/EventList";
 import { TermsText } from "../components/Legal";
@@ -11,8 +11,17 @@ import type { RelayLink } from "../components/LiveMap";
 import { NodesPanel } from "./NodesPanel";
 import { FederationPanel, PairingPanel, SettingsPanel, UpdateBanner } from "./Panels";
 import SimulatorPanel from "./SimulatorPanel";
+// Loaded on demand: esptool-js is large and only admins flashing nodes need it.
+const FlasherPanel = lazy(() => import("./flasher/FlasherPanel"));
 
-type Tab = "simulator" | "nodes" | "federation" | "pairing" | "settings";
+type Tab = "simulator" | "nodes" | "flash" | "federation" | "pairing" | "settings";
+const TABS: Tab[] = ["simulator", "nodes", "flash", "federation", "pairing", "settings"];
+
+// ?tab=flash (where /flash redirects) opens a tab directly.
+function tabFromUrl(): Tab {
+  const t = new URLSearchParams(location.search).get("tab") as Tab | null;
+  return t && TABS.includes(t) ? t : "simulator";
+}
 
 export interface AdminNode {
   id: string;
@@ -125,7 +134,8 @@ function Login({ onDone }: { onDone: () => void }) {
 function AdminConsole({ info, onLogout }: { info: ServerInfo; onLogout: () => void }) {
   const { events, nodes, truth, connected, clearTruth } = useLive(true);
   const [adminNodes, setAdminNodes] = useState<AdminNode[]>([]);
-  const [tab, setTab] = useState<Tab>("simulator");
+  const [tab, setTab] = useState<Tab>(tabFromUrl());
+  const [flashNode, setFlashNode] = useState<string | null>(null);
   const [live, setLive] = useState(true);
   const [replay, setReplay] = useState(Date.now() / 1000);
   const now = useNow(live);
@@ -166,7 +176,7 @@ function AdminConsole({ info, onLogout }: { info: ServerInfo; onLogout: () => vo
   };
 
   const tabs: [Tab, string][] = [
-    ["simulator", "Simulator"], ["nodes", "Nodes"], ["federation", "Federation"],
+    ["simulator", "Simulator"], ["nodes", "Nodes"], ["flash", "Flash"], ["federation", "Federation"],
     ["pairing", "App pairing"], ["settings", "Settings"],
   ];
 
@@ -212,7 +222,13 @@ function AdminConsole({ info, onLogout }: { info: ServerInfo; onLogout: () => vo
           </nav>
           <div className="flex-1 overflow-y-auto p-3">
             {tab === "simulator" && <SimulatorPanel mapCenter={picked ?? viewCenter} clearTruth={clearTruth} onNodesChanged={loadNodes} />}
-            {tab === "nodes" && <NodesPanel nodes={adminNodes} reload={loadNodes} picked={picked} />}
+            {tab === "nodes" && <NodesPanel nodes={adminNodes} reload={loadNodes} picked={picked}
+              onFlash={(id) => { setFlashNode(id); setTab("flash"); }} />}
+            {tab === "flash" && (
+              <Suspense fallback={<p className="text-sm text-slate-400">Loading flasher…</p>}>
+                <FlasherPanel nodes={adminNodes} preselect={flashNode} reload={loadNodesOnly} />
+              </Suspense>
+            )}
             {tab === "federation" && <FederationPanel />}
             {tab === "pairing" && <PairingPanel />}
             {tab === "settings" && <SettingsPanel picked={picked} onRecenter={setCenter} />}

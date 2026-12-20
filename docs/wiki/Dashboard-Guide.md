@@ -25,7 +25,10 @@ The admin map shows **exact** node positions, simulator ground truth, and both s
 See [[Simulator]].
 
 ### Nodes
-Register a node to get its device token (shown once). For an indoor node without GPS, tick *Indoor* and click the map to set its fixed address. Phase 2's browser flasher at `/flash` does all of this for you.
+Create kits or register a node. For an indoor node without GPS, tick *Indoor* and click the map to set its fixed address. Each node has a **Flash** button that opens the Flash tab with that node picked.
+
+### Flash
+Flash an ESP32-S3 over USB from the browser. See [[Flashing Nodes]].
 
 ### Federation
 See [[Federation]].

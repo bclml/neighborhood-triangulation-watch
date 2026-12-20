@@ -1,5 +1,12 @@
-# Firmware (Phase 2)
+# Node firmware
 
-PlatformIO project for `esp32-s3-devkitc-1`: INMP441 I2S mic, NEO-6M GPS with a PPS interrupt on GPIO 7, a dual-pipeline detector (2 s siren window + 50 ms impulse window) and a 24 h OTA check against `/api/firmware/latest`.
+ESP-IDF 5.5 firmware for the ESP32-S3 sensor node (INMP441 microphone, NEO-6M GPS with PPS). Built with PlatformIO.
 
-The telemetry format it must send is already defined by the server: see `DetectionIn` in `server/app/api.py` and the wiki page *Node Telemetry Protocol*.
+```bash
+pio run                      # build
+python test/host/run.py      # detector tests on your PC
+```
+
+Flash nodes from the dashboard's **Flash** tab, which also writes each node's identity. Full documentation: the wiki page **Firmware** (`docs/wiki/Firmware.md`). The server contract: **Node Telemetry Protocol**.
+
+Start reading at `src/main.c`; every file opens with a note for contributors.

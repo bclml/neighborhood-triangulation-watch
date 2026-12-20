@@ -106,10 +106,19 @@ function ClickCapture({ onMapClick, onCenterChange }: Pick<Props, "onMapClick" |
   return null;
 }
 
+// Where the map starts on a server with no nodes or events yet: a world view,
+// not street zoom over an empty spot.
+export const FALLBACK_CENTER: [number, number] = [30, -40];
+const WORLD_ZOOM = 2;
+const STREET_ZOOM = 15;
+const isFallback = (c: [number, number]) => c[0] === FALLBACK_CENTER[0] && c[1] === FALLBACK_CENTER[1];
+
 function Recenter({ center }: { center: [number, number] }) {
   const map = useMap();
   useEffect(() => {
-    map.setView(center);
+    // Coming from the world view to real data: zoom in to street level.
+    if (isFallback(center)) map.setView(center, WORLD_ZOOM);
+    else map.setView(center, map.getZoom() < 10 ? STREET_ZOOM : map.getZoom());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [center[0], center[1]]);
   return null;
@@ -138,11 +147,21 @@ export default function LiveMap(p: Props) {
   const recentTruth = (p.truth ?? []).filter((t) => t.t <= p.cursor && p.cursor - t.t < IMPULSE_VISIBLE_S);
 
   return (
-    <MapContainer center={p.center} zoom={15} className="h-full w-full" preferCanvas>
+    <MapContainer center={p.center} zoom={isFallback(p.center) ? WORLD_ZOOM : STREET_ZOOM} className="h-full w-full" preferCanvas>
+      {/* OpenStreetMap's standard tiles (no a/b/c subdomains: OSM retired those). */}
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+        maxZoom={19}
       />
+      {isFallback(p.center) && (
+        <div className="leaflet-top leaflet-left !left-1/2 !top-1/3 -translate-x-1/2 pointer-events-none">
+          <div className="bg-slate-900/90 border border-slate-700 rounded-lg px-4 py-2 text-sm text-slate-200 text-center">
+            No sensors on this server yet.<br />
+            <span className="text-xs text-slate-400">The map moves to your neighbourhood when the first node reports.</span>
+          </div>
+        </div>
+      )}
       <Recenter center={p.center} />
       <ClickCapture onMapClick={p.onMapClick} onCenterChange={p.onCenterChange} />
 

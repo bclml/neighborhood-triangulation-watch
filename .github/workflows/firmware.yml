@@ -1,0 +1,58 @@
+# Node firmware: detector tests + build on every push; release files on tags.
+#
+# On a tag vX.Y.Z this attaches to the GitHub Release:
+#   firmware-X.Y.Z.bin (+ .sha256)          OTA app image: servers publish it to their nodes
+#   firmware-X.Y.Z-factory.bin (+ .sha256)  full image for the dashboard's Flash tab
+# The server's updater (server/app/updater.py) only publishes files whose
+# SHA-256 matches the .sha256 next to them.
+name: firmware
+on:
+  push:
+    paths: ["firmware/**", ".github/workflows/firmware.yml"]
+    tags: ["v*"]
+  pull_request:
+    paths: ["firmware/**"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Detector tests on the runner (plain C, gcc)
+        run: python firmware/test/host/run.py
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ hashFiles('firmware/platformio.ini') }}
+      - run: pip install platformio esptool
+      - name: Version from the tag (vX.Y.Z -> X.Y.Z), else a dev version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "NTW_FW_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV";
+          else echo "NTW_FW_VERSION=0.0.0-dev.${GITHUB_SHA::7}" >> "$GITHUB_ENV"; fi
+      - name: Build
+        working-directory: firmware
+        run: pio run
+      - name: Package OTA + factory images
+        working-directory: firmware/.pio/build/esp32s3
+        run: |
+          V="$NTW_FW_VERSION"
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp firmware.bin "$GITHUB_WORKSPACE/out/firmware-$V.bin"
+          # Offsets must match firmware/partitions.csv and the flasher's layout.ts.
+          python -m esptool --chip esp32s3 merge_bin -o "$GITHUB_WORKSPACE/out/firmware-$V-factory.bin" \
+            --flash_mode dio --flash_freq 80m --flash_size 8MB \
+            0x0 bootloader.bin 0x8000 partitions.bin 0xf000 ota_data_initial.bin 0x20000 firmware.bin
+          cd "$GITHUB_WORKSPACE/out"
+          for f in *.bin; do sha256sum "$f" > "$f.sha256"; done
+          ls -l
+      - uses: actions/upload-artifact@v4
+        with: { name: "firmware-${{ env.NTW_FW_VERSION }}", path: out/ }
+      - name: Attach to the GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
+          prerelease: ${{ contains(github.ref_name, '-') }}

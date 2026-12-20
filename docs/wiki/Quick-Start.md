@@ -45,7 +45,7 @@ Open **http://localhost:8000/**. This is what neighbours see. Node positions are
 
 ## Next steps
 
-- Register real nodes: [[Dashboard Guide#nodes]] (the browser flasher arrives in Phase 2)
+- Register real nodes: [[Dashboard Guide#nodes]] and flash them from the browser: [[Flashing Nodes]]
 - Pair the Android app: [[Dashboard Guide#app-pairing]]
 - Connect with a neighbouring server: [[Federation]]
 - Put it on the internet safely: [[Configuration#exposing-the-server]]

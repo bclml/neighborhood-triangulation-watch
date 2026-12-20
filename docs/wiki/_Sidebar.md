@@ -13,6 +13,7 @@
 - [[Federation]]
 
 **Running a server**
+- [[Flashing Nodes]]
 - [[Neighbour Node Setup]]
 - [[Relay Mesh]]
 - [[VPN]]
@@ -26,6 +27,7 @@
 
 **Developers**
 - [[Developer Guide]]
+- [[Firmware]]
 - [[Node Telemetry Protocol]]
 - [[API Reference]]
 - [[Roadmap]]

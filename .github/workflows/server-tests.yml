@@ -1,4 +1,4 @@
-# Runs on every push and pull request: server unit tests + dashboard build.
+# Runs on every push and pull request: server unit tests, dashboard build, flasher NVS test.
 name: server-tests
 on:
   push:
@@ -16,6 +16,6 @@ jobs:
         run: pytest -q
       - uses: actions/setup-node@v4
         with: { node-version: "20" }
-      - name: Type-check and build dashboard
+      - name: Type-check and build dashboard, then check the flasher's NVS image
         working-directory: server/frontend
-        run: npm ci && npm run build
+        run: npm ci && npm run build && npm test

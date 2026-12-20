@@ -3,11 +3,10 @@ import { useEffect, useState } from "react";
 import { api, ServerInfo, TrackerEvent } from "./api";
 import EventList from "./components/EventList";
 import { EmergencyNotice } from "./components/Legal";
-import LiveMap from "./components/LiveMap";
+import LiveMap, { FALLBACK_CENTER } from "./components/LiveMap";
 import Timeline from "./components/Timeline";
 import { useLive } from "./useLive";
 
-const FALLBACK_CENTER: [number, number] = [20, 0];
 
 export function useNow(live: boolean) {
   const [now, setNow] = useState(Date.now() / 1000);
