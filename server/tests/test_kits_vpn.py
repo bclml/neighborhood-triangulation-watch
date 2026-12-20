@@ -38,7 +38,7 @@ def test_kit_sticker_claim_and_owner_controls(client):
     qr = json.loads(sticker["qr_text"])
     # Espressif-compatible keys plus ours.
     assert {"ver", "name", "pop", "transport", "node", "server", "claim"} <= set(qr)
-    assert qr["transport"] == "ble" and qr["name"].startswith("EST-")
+    assert qr["transport"] == "ble" and qr["name"].startswith("NTW-")
 
     # Wrong claim code is refused; right one returns an owner token.
     assert client.post("/api/owner/claim", json={"node_id": kit["id"], "claim_code": "WRONGCODE1"}).status_code == 401
@@ -145,7 +145,7 @@ def test_server_to_server_vpn_share_string(client, tmp_path):
     conf = (tmp_path / "wireguard" / "wg0.conf").read_text()
     assert "# server B" in conf and "Endpoint = b.example.org:51820" in conf and other.server_ip in conf
     peers = client.get("/api/admin/federation/peers", headers=h).json()
-    assert peers["vpn_share"].startswith("estvpn1:")
+    assert peers["vpn_share"].startswith("ntwvpn1:")
     peer = [p for p in peers["peers"] if p["id"] == r["id"]][0]
     assert peer["vpn_enabled"] is True
     # Federation forwards through the tunnel address when the VPN is on.

@@ -117,7 +117,7 @@ def create_app(data_dir: Path | None = None, start_background: bool = True) -> F
             for t in tasks:
                 t.cancel()
 
-    app = FastAPI(title="Neighbourhood Acoustic & Siren Tracker", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="Neighborhood Triangulation Watch", version="0.1.0", lifespan=lifespan)
     app.include_router(router)
     app.include_router(ext_router)
 

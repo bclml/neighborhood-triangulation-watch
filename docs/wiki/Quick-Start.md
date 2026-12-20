@@ -10,8 +10,8 @@ Run the server and watch simulated sirens and bangs in about two minutes. No har
 ## 2. Start the server
 
 ```bash
-git clone https://github.com/your-org/emergency-sirens-detector.git
-cd emergency-sirens-detector
+git clone https://github.com/your-org/neighborhood-triangulation-watch.git
+cd neighborhood-triangulation-watch
 docker compose up -d
 ```
 
@@ -19,8 +19,8 @@ This starts two containers:
 
 | Container | Purpose |
 |---|---|
-| `siren-tracker` | The server, the API and the dashboard on port **8000** |
-| `siren-tracker-updater` | Watchtower, which installs new server versions nightly (see [[Automatic Updates]]) |
+| `ntw` | The server, the API and the dashboard on port **8000** |
+| `ntw-updater` | Watchtower, which installs new server versions nightly (see [[Automatic Updates]]) |
 
 ## 3. First-run setup
 

@@ -1,6 +1,6 @@
-# Emergency Sirens Detector Wiki
+# Neighborhood Triangulation Watch Wiki
 
-A self-hosted, open-source **Neighbourhood Acoustic & Siren Tracker**. Small ESP32-S3 sensor nodes hear sirens, bangs and vehicle noise. A neighbourhood server locates each sound with GPS-timed triangulation and shows it live on a map. **No audio is ever recorded or sent.**
+**Neighborhood Triangulation Watch** is a self-hosted, open-source network that triangulates neighbourhood sounds. Small ESP32-S3 sensor nodes hear sirens, bangs and vehicle noise. A neighbourhood server locates each sound with GPS-timed triangulation and shows it live on a map. **No audio is ever recorded or sent.**
 
 ![Live public map with a siren track](images/public-map-siren.png)
 

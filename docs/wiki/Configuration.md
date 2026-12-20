@@ -4,7 +4,7 @@
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `IMAGE` | `ghcr.io/your-org/emergency-sirens-detector:latest` | Server image to run and auto-update |
+| `IMAGE` | `ghcr.io/your-org/neighborhood-triangulation-watch:latest` | Server image to run and auto-update |
 | `PORT` | `8000` | Host port |
 | `ADMIN_PASSWORD` | empty | Skip the web setup. **Setting it means you accept the Terms of Use.** |
 | `PUBLIC_URL` | empty | Public address, used in QR codes |
@@ -19,7 +19,7 @@
 
 | Setting | Default | Notes |
 |---|---|---|
-| Server name | "Neighbourhood Acoustic Tracker" | |
+| Server name | "Neighborhood Triangulation Watch" | |
 | Privacy radius | 200 m | 150–300 m |
 | Air temperature | 15 °C | Speed of sound. 10 °C off is about a 1.8 % position error. |
 | Public map open | on | Off = viewers need the guest key |

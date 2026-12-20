@@ -42,7 +42,7 @@ from .db import Database
 
 log = logging.getLogger(__name__)
 
-UPDATE_REPO = os.environ.get("UPDATE_REPO", "")          # e.g. "your-org/emergency-sirens-detector"
+UPDATE_REPO = os.environ.get("UPDATE_REPO", "")          # e.g. "your-org/neighborhood-triangulation-watch"
 SERVER_VERSION = os.environ.get("APP_VERSION", "0.1.0-dev")
 CHECK_EVERY_S = 24 * 3600
 FIRMWARE_ASSET = re.compile(r"^firmware-(?P<ver>[\w.\-]+)\.bin$")

@@ -13,7 +13,7 @@ VPN (optional, per peer)
 ------------------------
 With `vpn_enabled`, batches travel through a WireGuard tunnel between the
 two servers (see vpn.py) instead of the public URL, and inbound batches
-must come from the peer's tunnel address. Admins exchange "estvpn1:..."
+must come from the peer's tunnel address. Admins exchange "ntwvpn1:..."
 strings in the Federation panel to set it up. With it off, HTTPS to the
 peer's public URL is used, as before.
 

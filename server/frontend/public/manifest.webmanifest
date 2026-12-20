@@ -1,6 +1,6 @@
 {
-  "name": "Neighbourhood Acoustic Tracker",
-  "short_name": "Siren Tracker",
+  "name": "Neighborhood Triangulation Watch",
+  "short_name": "NT Watch",
   "description": "Live map of sirens, fireworks and bangs detected by neighbourhood sensors.",
   "start_url": "/",
   "display": "standalone",

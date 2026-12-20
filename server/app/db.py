@@ -32,7 +32,7 @@ log = logging.getLogger(__name__)
 
 # Runtime settings and their defaults. Edited from the admin dashboard.
 DEFAULT_SETTINGS: dict[str, Any] = {
-    "server_name": "Neighbourhood Acoustic Tracker",
+    "server_name": "Neighborhood Triangulation Watch",
     # Privacy radius (metres) for public node positions. Clamped to 150-300.
     "fuzz_radius_m": 200,
     # Air temperature used for the speed of sound.
@@ -171,7 +171,7 @@ MIGRATIONS: list[str] = [
     """,
     # 2: neighbour kits (Bluetooth setup + owner controls) and WireGuard VPN
     """
-    ALTER TABLE nodes ADD COLUMN ble_name TEXT;          -- Bluetooth name, e.g. "EST-ab12"
+    ALTER TABLE nodes ADD COLUMN ble_name TEXT;          -- Bluetooth name, e.g. "NTW-ab12"
     ALTER TABLE nodes ADD COLUMN ble_pop TEXT;           -- sticker code: the Bluetooth password until the owner changes it
     ALTER TABLE nodes ADD COLUMN claim_code TEXT;        -- lets the neighbour's app become the owner
     ALTER TABLE nodes ADD COLUMN owner_token_hash TEXT;  -- sha256 of the owner token (app)

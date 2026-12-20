@@ -58,7 +58,7 @@ from .db import Database
 
 KEEPALIVE_S = 25
 FIRST_NODE_HOST = 16          # .1-.15 reserved for the server and future use
-SHARE_PREFIX = "estvpn1:"     # prefix of the copy/paste string servers exchange
+SHARE_PREFIX = "ntwvpn1:"     # prefix of the copy/paste string servers exchange
 
 
 # --------------------------------------------------------------------- keys
@@ -200,7 +200,7 @@ class VPNManager:
     def parse_share_string(s: str) -> dict:
         s = s.strip()
         if not s.startswith(SHARE_PREFIX):
-            raise ValueError("Not a VPN share string (should start with estvpn1:)")
+            raise ValueError("Not a VPN share string (should start with ntwvpn1:)")
         info = json.loads(base64.urlsafe_b64decode(s[len(SHARE_PREFIX):]))
         if not valid_public_key(info.get("public_key", "")):
             raise ValueError("Invalid WireGuard public key")

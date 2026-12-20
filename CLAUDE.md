@@ -1,0 +1,80 @@
+# CLAUDE.md: hand-off notes for Claude Code
+
+You are picking up **Neighborhood Triangulation Watch**, an open-source, self-hosted network of ESP32-S3 sound sensors with a FastAPI server that triangulates sirens, bangs and vehicle noise **without ever recording audio**. Read `PROJECT_BRIEF.md` (the full spec, including every decision made so far) before changing anything.
+
+## Status
+
+| Phase | Scope | State |
+|---|---|---|
+| 1 | Server, TDOA engine, federation, simulator, dashboard, Docker, auto-updates, legal, wiki | ✅ done, 17 tests passing |
+| 1+ | Neighbour kits (Bluetooth setup, owners), relay mesh, WireGuard VPN, 19 sound types | ✅ server side done |
+| 2 | `/flasher` (ESP Web Tools at `/flash`) + `/firmware` (PlatformIO, ESP32-S3) | ⏳ **next** |
+| 3 | `/android-app` (Kotlin + Compose), `/hardware-guides`, calibration schema, final docs | ⏳ |
+
+**Not yet verified:** the Docker images (`server/Dockerfile`, `vpn/Dockerfile`) and `docker compose up` have never been built, because the previous environment had no Docker. Build and run them early.
+
+## How to run things
+
+```bash
+cd server && pip install -r requirements-dev.txt
+uvicorn app.main:app --reload                 # API + dashboard on :8000
+pytest -q                                     # 17 tests, incl. a ~10 s real-time simulator run
+cd frontend && npm install && npm run dev     # hot-reload dashboard on :5173
+docker compose up -d                          # full stack; add --profile vpn for WireGuard
+```
+
+First run: open `/admin`, accept the Terms, set a password, then use the **Simulator** tab.
+
+## Where things are
+
+- `server/app/engine.py`: start here. Its header explains the data flow (ingest → group → solve → store → broadcast).
+- `server/app/catalog.py`: every sound type.
+- `server/app/kits.py`, `vpn.py`, `api_ext.py`: neighbour kits, owners, Bluetooth rules, relay, VPN.
+- `docs/wiki/`: GitHub Wiki source (19+ pages). **The firmware contract is `docs/wiki/Node-Telemetry-Protocol.md`.** Phase 2 must implement it exactly.
+- Every module opens with a **NOTE FOR CONTRIBUTORS** block. Keep these accurate, and add one to every new file (the owner asked for notes in code for coders).
+
+## Rules that must never break
+
+1. **No raw audio** is ever stored or transmitted, and there's no speech, scream or voice detection. Nodes send only numbers.
+2. Only `Engine.public_view()` builds public data. Exact node positions, node ids, tokens and keys stay admin-only.
+3. Wi-Fi passwords go phone → node over BLE only, never to the server. Owners' Bluetooth passwords stay on the node.
+4. Never show "speeding"; use "Fast vehicle (~N km/h)". Gunshot labels are classifications, not facts.
+5. Every public screen keeps the "Not an emergency service. Call 911." notice.
+6. **Keep the repo owner's personal name, brand and GitHub username out of all files.** Use `your-org` placeholders, and keep commits under the identity "Neighborhood Triangulation Watch contributors". The licence is MIT, credited to "Neighborhood Triangulation Watch project contributors".
+7. Simulated nodes are never forwarded to federation peers.
+
+## Working style the owner prefers
+
+- Be direct and concise; skip filler.
+- Explain designs **conceptually** (no code snippets in chat) when planning or asking questions, then write the files.
+- Ask before big, hard-to-undo choices; otherwise make sensible defaults and say what you assumed.
+- After each feature: run the tests, use the simulator, and update the matching wiki page in `docs/wiki/`.
+
+## Phase 2 plan (next)
+
+### `/flasher`: served at `/flash`
+- React/Vite page using **ESP Web Tools** (Web Serial, Chromium only).
+- Flow: admin logs in → picks or creates a kit → `POST /api/admin/nodes/{id}/flash-bundle` (rotates the device token and returns server URL, token, BLE settings, relay mesh, VPN config and sticker) → flashes the firmware `.bin` → writes the bundle to NVS over serial (Improv-Serial or a small serial protocol) → offers to print the sticker.
+- Build output is copied into the image as `server/flasher_dist` (`main.py` already mounts it at `/flash` if present).
+
+### `/firmware`: PlatformIO, `esp32-s3-devkitc-1`, Arduino + ESP-IDF
+- **Pins (verified):** INMP441 WS=4, SCK=5, SD=6, L/R→GND, VDD→3V3 only. NEO-6M TX→GPIO18 (UART1 RX), RX→GPIO17 (UART1 TX), PPS→GPIO7 (interrupt).
+- **Clock:** PPS interrupt disciplines a µs counter to UTC. Timestamp I2S DMA buffers against it. If there's no fix, fall back to the registered address (presence/heatmap mode).
+- **Detectors (RAM only):** 2 s sliding siren window (FFT + pitch tracking; emit peak/trough **landmarks** with µs times), 50 ms impulse window (onset before clipping), vehicle/ambient classifier hooks (Edge Impulse). Report only types in `enabled_types` from the heartbeat.
+- **Heartbeat every 60 s** (`/api/nodes/heartbeat`). Apply `ble`, `relay` and `vpn` from the reply.
+- **BLE provisioning** (ESP-IDF unified provisioning, Espressif-compatible QR): pairing window `window_s` after boot (`open` = no password, `master` = PBKDF2-check the master hash). Afterwards accept the owner password, which defaults to `default_password` (the sticker code). Owner can change the BLE password and **Reset** (wipe Wi-Fi + BLE password).
+- **Relay mesh:** ESP-Mesh-Lite with `mesh_id`/`mesh_key`. Act as parent only if `may_relay`, respect `max_hops`, and report `uplink/parent_node/hops/relay_children` in the heartbeat.
+- **VPN:** on-device WireGuard (e.g. `esp_wireguard`). When `vpn.enabled`, send detections to `vpn.server_url` through the tunnel.
+- **OTA:** check `/api/firmware/latest` every 24 h, verify SHA-256, dual OTA partitions with rollback.
+- **CI:** a workflow that builds `firmware-X.Y.Z.bin` + `.sha256` and attaches them to GitHub Releases (the server's updater picks them up).
+- Measure real power draw (estimates: ~0.7–0.9 W normal, ~1–1.3 W relay) and update `docs/wiki/Power-and-Placement.md`.
+
+## Phase 3 plan
+- **Android app** (Kotlin + Compose + MapLibre/OSMdroid): QR pairing to servers (`ntw://pair?{json}`), multi-server switcher, live map with siren and vehicle trails and bang ripples, 1-hour replay, phone-side proximity alerts (**the phone's location must never be sent to the server**; the Terms promise this), update check against GitHub Releases. **Node owner screens:** scan sticker → BLE Wi-Fi setup → `POST /api/owner/claim` → status, "my sound types", relay opt-in, change BLE password, give back + BLE reset. GitHub Actions builds the APK on release.
+- `/hardware-guides`: print-ready HTML/CSS wiring and assembly guide (reuse `docs/wiki/images/wiring.svg`).
+- `/calibration-samples`: schema; samples must contain no speech or identifiable people.
+
+## Open items for the owner
+- Create the private GitHub repo `neighborhood-triangulation-watch` under the owner's account, push, then open the repo's **Wiki** tab once and save a page, so the wiki repo exists. Publishing steps are in `docs/README.md`.
+- Set `UPDATE_REPO` and `IMAGE` in `.env` once the repo and container registry exist.
+- Get the Terms of Use reviewed by someone qualified before a wide release.

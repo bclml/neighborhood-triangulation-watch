@@ -35,7 +35,7 @@ export default function StickersPage() {
         {stickers.map((s) => (
           <div key={s.node_id} className="border-2 border-dashed border-slate-300 rounded-xl p-3 flex flex-col items-center text-center break-inside-avoid"
             style={{ width: "6.2cm" }}>
-            <div className="text-[11px] font-bold tracking-wide">NEIGHBOURHOOD SOUND SENSOR</div>
+            <div className="text-[11px] font-bold tracking-wide">NEIGHBORHOOD TRIANGULATION WATCH</div>
             <QRCodeSVG value={s.qr_text} size={150} level="M" className="my-2" />
             <div className="text-[11px] leading-tight">
               1. Plug in · 2. Open the app · 3. Scan this code

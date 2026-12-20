@@ -47,7 +47,7 @@ export default function MapPage({ info }: { info: ServerInfo | null }) {
       <header className="flex items-center justify-between px-4 py-2 bg-slate-900 border-b border-slate-800 z-[1000]">
         <div className="flex items-center gap-2">
           <img src="/icon.svg" className="w-7 h-7" alt="" />
-          <h1 className="font-semibold">{info?.server_name ?? "Acoustic Tracker"}</h1>
+          <h1 className="font-semibold">{info?.server_name ?? "Triangulation Watch"}</h1>
           <span className={`text-xs ${connected ? "text-green-400" : "text-slate-500"}`}>{connected ? "● live" : "○ reconnecting"}</span>
         </div>
         <div className="flex items-center gap-3 text-sm">

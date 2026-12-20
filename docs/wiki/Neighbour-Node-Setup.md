@@ -32,7 +32,7 @@ sequenceDiagram
 | Item | Where it lives |
 |---|---|
 | Device token (shown once) | Written to the node by the flasher |
-| Bluetooth name, e.g. `EST-B9BFC` | Sticker + node |
+| Bluetooth name, e.g. `NTW-B9BFC` | Sticker + node |
 | Bluetooth code (8 characters) | Sticker + node (default Bluetooth password) |
 | Claim code (10 characters) | Inside the sticker's QR |
 | WireGuard keys + tunnel address | Node (see [[VPN]]) |

@@ -57,7 +57,7 @@ Fuzzing would ruin TDOA: 300 m of position error equals about 0.9 s of timing er
 
 ## Over the VPN (optional)
 
-Each peer can be switched to **WireGuard**: batches then travel through an encrypted tunnel between the two servers instead of the public URL. Exchange `estvpn1:…` strings in the Federation panel. See [[VPN#server-to-server]].
+Each peer can be switched to **WireGuard**: batches then travel through an encrypted tunnel between the two servers instead of the public URL. Exchange `ntwvpn1:…` strings in the Federation panel. See [[VPN#server-to-server]].
 
 ## Loops and duplicates
 

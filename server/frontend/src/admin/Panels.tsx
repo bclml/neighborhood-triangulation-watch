@@ -72,7 +72,7 @@ export function FederationPanel() {
           <span>Connect through the VPN (WireGuard). Off = HTTPS over the public internet.</span>
         </label>
         {form.vpn_enabled && (
-          <textarea className="input font-mono text-[10px] h-16" placeholder="Paste their VPN details (estvpn1:…)"
+          <textarea className="input font-mono text-[10px] h-16" placeholder="Paste their VPN details (ntwvpn1:…)"
             value={form.vpn_share} onChange={(e) => setForm({ ...form, vpn_share: e.target.value })} />
         )}
         <button className="btn" disabled={!form.name} onClick={add}>Add</button>
@@ -105,7 +105,7 @@ export function FederationPanel() {
             </label>
             {!p.wg_public_key && (
               <button className="text-sky-400" onClick={() => {
-                const v = prompt("Paste their VPN details (estvpn1:…)");
+                const v = prompt("Paste their VPN details (ntwvpn1:…)");
                 if (v) patch(p.id, { vpn_share: v, vpn_enabled: true }).catch((e) => alert(e.message));
               }}>add VPN</button>
             )}

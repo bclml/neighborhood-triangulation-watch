@@ -71,7 +71,7 @@ class KitService:
         self.engine = engine
         self.vpn = vpn
         if not db.get_setting("relay_mesh_id"):
-            db.set_setting("relay_mesh_id", "est-" + secrets.token_hex(3))
+            db.set_setting("relay_mesh_id", "ntw-" + secrets.token_hex(3))
             db.set_setting("relay_mesh_key", secrets.token_urlsafe(18))
 
     # ------------------------------------------------------------- creation
@@ -82,7 +82,7 @@ class KitService:
         for i in range(count):
             node_id = "node-" + secrets.token_hex(2) + secrets.choice("abcdefghjk")
             token = auth.new_token()
-            ble_name = "EST-" + node_id[5:].upper()
+            ble_name = "NTW-" + node_id[5:].upper()
             self.db.execute(
                 "INSERT INTO nodes(id, name, token_hash, ble_name, ble_pop, claim_code, created) "
                 "VALUES(?,?,?,?,?,?,?)",
@@ -99,7 +99,7 @@ class KitService:
         n = self.db.one("SELECT ble_name, ble_pop, claim_code FROM nodes WHERE id=?", (node_id,))
         if n and not n["ble_pop"]:
             self.db.execute("UPDATE nodes SET ble_name=?, ble_pop=?, claim_code=? WHERE id=?",
-                            ("EST-" + node_id[5:].upper(), human_code(8), human_code(10), node_id))
+                            ("NTW-" + node_id[5:].upper(), human_code(8), human_code(10), node_id))
         self.vpn.ensure_node_keys(node_id)
 
     # -------------------------------------------------------------- sticker

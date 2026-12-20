@@ -157,7 +157,7 @@ class PeerIn(BaseModel):
     url: str | None = None
     send_exact: bool = False
     outbound_key: str | None = None
-    # Server-to-server VPN: paste the other server's "estvpn1:..." string.
+    # Server-to-server VPN: paste the other server's "ntwvpn1:..." string.
     vpn_enabled: bool = False
     vpn_share: str | None = None
 
@@ -512,7 +512,7 @@ def admin_pairing(request: Request):
     c = ctx(request)
     url = config.PUBLIC_URL or str(request.base_url).rstrip("/")
     payload = {"v": 1, "url": url, "key": c.db.get_setting("guest_key"), "name": c.db.get_setting("server_name")}
-    return {"payload": payload, "qr_text": "nast://pair?" + json.dumps(payload, separators=(",", ":"))}
+    return {"payload": payload, "qr_text": "ntw://pair?" + json.dumps(payload, separators=(",", ":"))}
 
 
 @router.post("/api/admin/guest-key/rotate", dependencies=[auth.AdminDep])

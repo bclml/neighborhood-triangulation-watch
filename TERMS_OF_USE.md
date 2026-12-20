@@ -1,6 +1,6 @@
 # Terms of Use
 
-Version 2026-12-20. These terms apply to anyone who runs ("hosts") an Emergency Sirens Detector server, installs a sensor node, connects servers through federation, or views a live map or the companion app.
+Version 2026-12-20. These terms apply to anyone who runs ("hosts") an Neighborhood Triangulation Watch server, installs a sensor node, connects servers through federation, or views a live map or the companion app.
 
 **This document is a template written by open-source contributors, not legal advice.** Laws differ by country, province, state and city. If you host a server, check these terms against the laws where you operate, and get qualified legal advice before any large or public deployment.
 

@@ -1,1 +1,1 @@
-"""Neighbourhood Acoustic & Siren Tracker: server package."""
+"""Neighborhood Triangulation Watch: server package."""

@@ -48,7 +48,7 @@ The settings show whether the helper container is running. *Nodes* shows each no
 ## Server-to-server
 
 1. Both servers turn the VPN on.
-2. In *Federation*, each admin copies **This server's VPN details** (an `estvpn1:…` string) and sends it to the other.
+2. In *Federation*, each admin copies **This server's VPN details** (an `ntwvpn1:…` string) and sends it to the other.
 3. When adding (or editing) the peer, tick **Connect through the VPN** and paste their string.
 
 Federation batches then go to `http://<their tunnel IP>:8000` through the tunnel, and inbound batches from that peer must arrive through it.

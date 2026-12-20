@@ -1,4 +1,4 @@
-# Neighbourhood Acoustic & Siren Tracker: one-command deployment.
+# Neighborhood Triangulation Watch: one-command deployment.
 #
 #   docker compose up -d
 #
@@ -17,11 +17,11 @@ services:
   tracker:
     # Prebuilt multi-arch image published by .github/workflows/server-image.yml.
     # Forks: change IMAGE in .env to your own registry path.
-    image: ${IMAGE:-ghcr.io/your-org/emergency-sirens-detector:latest}
+    image: ${IMAGE:-ghcr.io/your-org/neighborhood-triangulation-watch:latest}
     build:
       context: .
       dockerfile: server/Dockerfile
-    container_name: siren-tracker
+    container_name: ntw
     restart: unless-stopped
     ports:
       - "${PORT:-8000}:8000"
@@ -47,9 +47,9 @@ services:
   # WireGuard (5.6+, including Raspberry Pi OS) and NET_ADMIN.
   vpn:
     profiles: ["vpn"]
-    image: ${VPN_IMAGE:-ghcr.io/your-org/emergency-sirens-detector-vpn:latest}
+    image: ${VPN_IMAGE:-ghcr.io/your-org/neighborhood-triangulation-watch-vpn:latest}
     build: ./vpn
-    container_name: siren-tracker-vpn
+    container_name: ntw-vpn
     restart: unless-stopped
     network_mode: "service:tracker"   # share the tracker's network: wg0 lives next to the API
     cap_add:
@@ -61,7 +61,7 @@ services:
 
   watchtower:
     image: containrrr/watchtower:latest
-    container_name: siren-tracker-updater
+    container_name: ntw-updater
     restart: unless-stopped
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
