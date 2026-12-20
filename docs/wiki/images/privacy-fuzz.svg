@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 440" font-family="Inter,Segoe UI,Arial,sans-serif"><rect width="620" height="440" fill="#0f172a"/>
+<text x="20" y="32" font-size="20" font-weight="700" fill="#f8fafc">Privacy fuzzing of node positions</text>
+<text x="20" y="54" font-size="13" fill="#94a3b8">Public maps show each node at a fixed secret offset (radius 150-300 m, default 200 m).</text>
+<circle cx="300" cy="240" r="180.0" fill="#38bdf8" fill-opacity=".12" stroke="#38bdf8" stroke-dasharray="6 4"/>
+<circle cx="300" cy="240" r="63.0" fill="#0f172a" stroke="#475569" stroke-dasharray="3 4"/>
+<text x="300" y="319.0" font-size="11" fill="#94a3b8" text-anchor="middle">never closer than 35 % of radius</text>
+<text x="429.6" y="104.4" font-size="12" fill="#7dd3fc">radius R</text>
+<rect x="286" y="228" width="28" height="22" fill="#22c55e"/><polygon points="282,228 300,212 318,228" fill="#16a34a"/>
+<text x="300" y="268" font-size="12" fill="#bbf7d0" text-anchor="middle">real node (admin + TDOA maths only)</text>
+<line x1="300" y1="240" x2="410.6" y2="162.6" stroke="#facc15" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#facc15"/></marker></defs>
+<circle cx="410.6" cy="162.6" r="9" fill="#eab308" stroke="#fff" stroke-width="2"/>
+<text x="424.6" y="166.6" font-size="12" fill="#fde68a">public marker</text>
+<text x="20" y="400" font-size="12" fill="#cbd5e1">Offset = HMAC(server secret, node id): stable, so it can't be averaged away over many map snapshots.</text>
+<text x="20" y="420" font-size="12" fill="#cbd5e1">Public views also hide node names and ids. Exact positions reach only admins and trusted federation peers.</text>
+</svg>

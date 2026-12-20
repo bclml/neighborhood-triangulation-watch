@@ -1,0 +1,54 @@
+# Neighbourhood Acoustic & Siren Tracker: one-command deployment.
+#
+#   docker compose up -d
+#
+# Then open http://<this-machine>:8000 and finish setup in the browser.
+# Works on linux/amd64 PCs and linux/arm64 Raspberry Pi 4/5.
+#
+# AUTOMATIC UPDATES
+#   * The `watchtower` service checks for a new server image every night at
+#     03:30 and restarts the tracker if there is one. Remove that service (or
+#     set its profile) to update by hand with `docker compose pull && docker compose up -d`.
+#   * Node firmware updates are handled by the server itself (Settings ->
+#     Automatic updates). The Android app checks for updates on launch.
+
+services:
+  tracker:
+    # Prebuilt multi-arch image published by .github/workflows/server-image.yml.
+    # Forks: change IMAGE in .env to your own registry path.
+    image: ${IMAGE:-ghcr.io/your-org/emergency-sirens-detector:latest}
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    container_name: siren-tracker
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8000}:8000"
+    volumes:
+      - tracker-data:/data
+    environment:
+      # Optional: skip the web setup screen. Setting this means YOU accept
+      # TERMS_OF_USE.md on behalf of this server.
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # Public address (used in QR codes), e.g. https://sirens.example.org
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      # GitHub "owner/repo" whose Releases provide updates (firmware + notices).
+      UPDATE_REPO: ${UPDATE_REPO:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+
+  watchtower:
+    image: containrrr/watchtower:latest
+    container_name: siren-tracker-updater
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      WATCHTOWER_LABEL_ENABLE: "true"        # only touch containers labelled above
+      WATCHTOWER_SCHEDULE: "0 30 3 * * *"    # 03:30 every night
+      WATCHTOWER_CLEANUP: "true"             # delete old images after updating
+      TZ: ${TZ:-UTC}
+
+volumes:
+  tracker-data:

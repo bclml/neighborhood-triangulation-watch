@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+# Node
+node_modules/
+dist/
+# Local data (database, server secret, firmware cache)
+data/
+*.db
+*.db-wal
+*.db-shm
+server.secret
+.env
+# PlatformIO / Android (Phase 2-3)
+.pio/
+firmware/.pio/
+android-app/build/
+android-app/.gradle/
+*.apk
+local.properties
+*.tsbuildinfo

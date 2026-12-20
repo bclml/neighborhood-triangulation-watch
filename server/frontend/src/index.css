@@ -1,0 +1,24 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer components {
+  .input {
+    @apply w-full bg-slate-800 border border-slate-700 rounded-md px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-sky-500;
+  }
+  .btn {
+    @apply bg-sky-600 hover:bg-sky-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold px-4 py-2 rounded-md;
+  }
+  .btn-secondary {
+    @apply bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-100 text-sm px-3 py-2 rounded-md;
+  }
+}
+
+/* Siren icon heartbeat on the map. */
+@keyframes siren-pulse {
+  0%, 100% { box-shadow: 0 0 6px #38bdf8; }
+  50% { box-shadow: 0 0 22px #f43f5e; }
+}
+.siren-pulse { animation: siren-pulse 0.8s ease-in-out infinite; }
+
+.leaflet-container { background: #0f172a; }

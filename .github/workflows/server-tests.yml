@@ -1,0 +1,21 @@
+# Runs on every push and pull request: server unit tests + dashboard build.
+name: server-tests
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -r server/requirements-dev.txt
+      - name: Unit + integration tests (incl. real-time simulator run)
+        working-directory: server
+        run: pytest -q
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - name: Type-check and build dashboard
+        working-directory: server/frontend
+        run: npm ci && npm run build
