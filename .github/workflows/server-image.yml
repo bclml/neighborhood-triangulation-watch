@@ -1,4 +1,4 @@
-# Builds the multi-arch server image (amd64 + arm64 for Raspberry Pi) and
+# Builds the multi-arch server image and the WireGuard sidecar image (amd64 + arm64 for Raspberry Pi) and
 # pushes it to GitHub Container Registry.
 #   * every push to main   -> :edge
 #   * every release tag v* -> :X.Y.Z and :latest  (Watchtower picks this up)
@@ -13,6 +13,17 @@ permissions:
 jobs:
   image:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - name: server
+            context: .
+            file: server/Dockerfile
+            suffix: ""
+          - name: vpn
+            context: vpn
+            file: vpn/Dockerfile
+            suffix: "-vpn"
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-qemu-action@v3
@@ -25,19 +36,19 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository }}
+          images: ghcr.io/${{ github.repository }}${{ matrix.suffix }}
           tags: |
             type=edge,branch=main
             type=semver,pattern={{version}}
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-') }}
       - uses: docker/build-push-action@v6
         with:
-          context: .
-          file: server/Dockerfile
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: APP_VERSION=${{ github.ref_name }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}

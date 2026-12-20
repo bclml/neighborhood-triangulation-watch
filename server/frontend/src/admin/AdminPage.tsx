@@ -7,7 +7,9 @@ import LiveMap from "../components/LiveMap";
 import Timeline from "../components/Timeline";
 import { initialCenter, useNow } from "../MapPage";
 import { useLive } from "../useLive";
-import { FederationPanel, NodesPanel, PairingPanel, SettingsPanel, UpdateBanner } from "./Panels";
+import type { RelayLink } from "../components/LiveMap";
+import { NodesPanel } from "./NodesPanel";
+import { FederationPanel, PairingPanel, SettingsPanel, UpdateBanner } from "./Panels";
 import SimulatorPanel from "./SimulatorPanel";
 
 type Tab = "simulator" | "nodes" | "federation" | "pairing" | "settings";
@@ -26,6 +28,23 @@ export interface AdminNode {
   firmware: string | null;
   online: boolean;
   last_seen: number | null;
+  // Neighbour kits / owner
+  ble_name: string | null;
+  claimed: boolean;
+  owner_label: string | null;
+  owner_types: string[] | null;
+  // Relay mesh
+  uplink: "wifi" | "relay" | null;
+  parent_node: string | null;
+  hops: number | null;
+  relay_children: number | null;
+  relay_admin: number | null;
+  relay_owner: number;
+  relay_allowed: boolean;
+  // VPN
+  vpn_enabled: number | null;
+  vpn_active: boolean;
+  vpn_handshake_age_s: number | null;
 }
 
 export default function AdminPage({ info, refreshInfo }: { info: ServerInfo | null; refreshInfo: () => void }) {
@@ -128,7 +147,12 @@ function AdminConsole({ info, onLogout }: { info: ServerInfo; onLogout: () => vo
     setCentred(true);
   }, [events, adminNodes, centred, info]);
 
-  const loadNodes = () => api<AdminNode[]>("/api/admin/nodes").then(setAdminNodes).catch(() => {});
+  const [relayLinks, setRelayLinks] = useState<RelayLink[]>([]);
+  const loadNodes = () => {
+    api<{ links: RelayLink[] }>("/api/admin/relay").then((r) => setRelayLinks(r.links)).catch(() => {});
+    return loadNodesOnly();
+  };
+  const loadNodesOnly = () => api<AdminNode[]>("/api/admin/nodes").then(setAdminNodes).catch(() => {});
   useEffect(() => {
     loadNodes();
     const t = window.setInterval(loadNodes, 5000);
@@ -163,6 +187,7 @@ function AdminConsole({ info, onLogout }: { info: ServerInfo; onLogout: () => vo
       <div className="flex-1 flex min-h-0 flex-col md:flex-row">
         <div className="flex-1 relative min-h-[45vh]">
           <LiveMap events={events} nodes={nodes} adminNodes={adminNodes} truth={truth} cursor={cursor} center={center}
+            relayLinks={relayLinks}
             showMethods onMapClick={(la, lo) => setPicked([la, lo])} onCenterChange={(la, lo) => setViewCenter([la, lo])} />
           <div className="absolute bottom-4 left-4 right-4 z-[1000]">
             <Timeline cursor={cursor} live={live} historySeconds={info.history_seconds}
@@ -173,6 +198,7 @@ function AdminConsole({ info, onLogout }: { info: ServerInfo; onLogout: () => vo
             <div><span className="text-cyan-400">●</span> siren: landmark TDOA</div>
             <div><span className="text-orange-400">●</span> siren: loudness fit</div>
             <div><span className="text-green-500">●</span> node (exact, admin only)</div>
+            <div><span className="text-lime-400">- -</span> relay link (node → its relay)</div>
           </div>
         </div>
         <aside className="md:w-[420px] bg-slate-900 border-l border-slate-800 flex flex-col min-h-0">

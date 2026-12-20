@@ -11,6 +11,9 @@
 | `UPDATE_REPO` | empty | `owner/repo` for release checks |
 | `TZ` | `UTC` | Watchtower schedule time zone |
 | `LOG_LEVEL` | `info` | `debug` / `info` / `warning` |
+| `COMPOSE_PROFILES` | empty | `vpn` to run the WireGuard sidecar |
+| `VPN_PORT` | `51820` | Published UDP port (must match *Settings → VPN port*) |
+| `VPN_IMAGE` | `ghcr.io/your-org/…-vpn:latest` | Sidecar image |
 
 ## Runtime settings (Admin → Settings)
 
@@ -25,6 +28,10 @@
 | Fast vehicle threshold | 70 km/h | |
 | Show fast-vehicle tags publicly | on | |
 | Default map centre | none | Click the map, then *Use clicked point* |
+| Bluetooth pairing window | 10 s, no password, every power-on | See [[Neighbour Node Setup]] |
+| Master Bluetooth password | not set | Operator recovery, stored hashed |
+| Relay mesh | on, allowed by default, 3 hops | Owners must also opt in. See [[Relay Mesh]]. |
+| VPN | off | Public address, port, nodes default. See [[VPN]]. |
 | Automatic updates | on, stable | See [[Automatic Updates]] |
 
 ## Fixed constants (`server/app/config.py`)

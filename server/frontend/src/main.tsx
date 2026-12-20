@@ -4,6 +4,7 @@ import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ServerInfo } from "./api";
 import AdminPage from "./admin/AdminPage";
+import StickersPage from "./admin/StickersPage";
 import { TermsPage } from "./components/Legal";
 import "./index.css";
 import MapPage, { loadInfo } from "./MapPage";
@@ -14,6 +15,7 @@ function App() {
   useEffect(() => { refresh(); }, []);
   const path = location.pathname.replace(/\/+$/, "") || "/";
   if (path === "/terms") return <TermsPage />;
+  if (path === "/admin/stickers") return <StickersPage />;
   if (path.startsWith("/admin")) return <AdminPage info={info} refreshInfo={refresh} />;
   return <MapPage info={info} />;
 }

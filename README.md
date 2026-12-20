@@ -51,12 +51,19 @@ cd server && pytest -q                                                          
 |---|---|---|
 | `server/` | FastAPI backend, TDOA engine, federation, simulator, auto-updater | ✅ Phase 1 |
 | `server/frontend/` | React + TypeScript + Tailwind + Leaflet dashboard (PWA) | ✅ Phase 1 |
+| `vpn/` | WireGuard sidecar container (compose profile `vpn`) | ✅ Phase 1 |
 | `flasher/` | Browser firmware flasher at `/flash` (ESP Web Tools) | Phase 2 |
 | `firmware/` | PlatformIO ESP32-S3 firmware | Phase 2 |
 | `android-app/` | Kotlin + Jetpack Compose companion app | Phase 3 |
 | `hardware-guides/` | Print-ready wiring and assembly guides | Phase 3 |
 | `calibration-samples/` | Schema for community calibration submissions | Phase 3 |
 | `docs/wiki/` | Source of the GitHub Wiki | ✅ |
+
+## Neighbour kits, relay mesh and VPN
+
+- **Hand nodes to neighbours:** print QR stickers, and neighbours set their own Wi-Fi from the app over Bluetooth. Their Wi-Fi password never reaches the server. Owners choose which sounds their node reports. See [Neighbour Node Setup](../../wiki/Neighbour-Node-Setup).
+- **Relay mesh:** nodes can extend Wi-Fi for other nodes, with the owner's consent. See [Relay Mesh](../../wiki/Relay-Mesh).
+- **WireGuard VPN:** optional encrypted tunnels for every node and between servers, across any ISPs. See [VPN](../../wiki/VPN).
 
 ## Automatic updates
 

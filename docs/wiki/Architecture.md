@@ -70,6 +70,9 @@ sequenceDiagram
 | `federation.py` | Server-to-server forwarding (see [[Federation]]) |
 | `simulator.py` | Virtual nodes and ground-truth scoring (see [[Simulator]]) |
 | `updater.py` | Release checks and verified firmware publishing (see [[Automatic Updates]]) |
+| `kits.py` | Neighbour kits, stickers, owner controls, Bluetooth rules, relay permissions (see [[Neighbour Node Setup]]) |
+| `vpn.py` | WireGuard keys, addresses and config for the `vpn` sidecar (see [[VPN]]) |
+| `api_ext.py` | Endpoints for kits, owners, relay and VPN |
 | `geo.py` | Distances, local metric frame, privacy fuzzing |
 | `auth.py` | Admin password, sessions, device tokens, guest key |
 | `db.py` | SQLite schema, migrations and settings |

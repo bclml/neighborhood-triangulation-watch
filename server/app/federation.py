@@ -9,6 +9,14 @@ it, but together they do. Federation forwards raw, PPS-timestamped
 *detections* (never audio) between servers, so each server can triangulate
 boundary events with its neighbours' nodes too.
 
+VPN (optional, per peer)
+------------------------
+With `vpn_enabled`, batches travel through a WireGuard tunnel between the
+two servers (see vpn.py) instead of the public URL, and inbound batches
+must come from the peer's tunnel address. Admins exchange "estvpn1:..."
+strings in the Federation panel to set it up. With it off, HTTPS to the
+peer's public URL is used, as before.
+
 TOPOLOGIES
 ----------
 Each entry in the `peers` table has a role, seen from THIS server:
@@ -65,6 +73,7 @@ class FederationService:
         self.db = db
         self.engine = engine
         self.queue: asyncio.Queue[tuple[dict, str, int]] = asyncio.Queue(maxsize=5000)
+        self.vpn = None   # set by main.build_context (VPNManager)
         engine.on_local_detection = lambda p: self.enqueue(p, origin=self.server_id, hop=0)
 
     @property
@@ -95,6 +104,7 @@ class FederationService:
             r.pop("inbound_key_hash", None)
             r["has_outbound_key"] = bool(r.pop("outbound_key"))
             r["send_exact"] = bool(r["send_exact"])
+            r["vpn_enabled"] = bool(r["vpn_enabled"])
             r["enabled"] = bool(r["enabled"])
         return rows
 
@@ -155,10 +165,17 @@ class FederationService:
             log.warning("federation queue full; dropping detection")
 
     def _targets(self) -> list[dict]:
-        return self.db.all(
-            "SELECT * FROM peers WHERE enabled=1 AND url IS NOT NULL AND outbound_key IS NOT NULL "
-            "AND role IN ('peer','hub')"
+        rows = self.db.all(
+            "SELECT * FROM peers WHERE enabled=1 AND outbound_key IS NOT NULL AND role IN ('peer','hub')"
         )
+        return [r for r in rows if self.peer_base_url(r)]
+
+    def peer_base_url(self, peer: dict) -> str | None:
+        """Where to POST: through the VPN tunnel when it is on, else the public URL."""
+        vpn = getattr(self, "vpn", None)
+        if peer.get("vpn_enabled") and peer.get("tunnel_ip") and vpn and vpn.enabled:
+            return f"http://{peer['tunnel_ip']}:8000"
+        return peer.get("url")
 
     def build_payload(self, peer: dict, batch: list[tuple[dict, str, int]]) -> list[dict]:
         """Group a batch by (origin, hop) and apply this peer's privacy setting."""
@@ -195,7 +212,7 @@ class FederationService:
     async def _post(self, client: httpx.AsyncClient, peer: dict, body: dict) -> None:
         try:
             r = await client.post(
-                f"{peer['url']}/api/federation/ingest", json=body,
+                f"{self.peer_base_url(peer)}/api/federation/ingest", json=body,
                 headers={"X-Federation-Key": peer["outbound_key"]},
             )
             r.raise_for_status()

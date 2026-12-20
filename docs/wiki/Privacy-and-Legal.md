@@ -9,6 +9,13 @@
 - **Never detects voices.** There are no speech, scream or shout classes.
 - **Never shows exact node locations publicly.**
 
+## Neighbours who host a node
+
+- Their **Wi-Fi password** goes from the phone to the node over Bluetooth, never to the server.
+- Their **Bluetooth password** stays on the node.
+- The server knows an owner only by a random token (hashed), an optional nickname and their settings.
+- Relaying (opt-in) carries only other sensor nodes' encrypted traffic, never phones or computers.
+
 ## Location privacy for node owners
 
 ![Privacy fuzzing](images/privacy-fuzz.svg)

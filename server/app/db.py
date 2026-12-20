@@ -53,6 +53,25 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     # Vehicles tracked faster than this get the "fast_vehicle" tag.
     "fast_vehicle_kmh": 70,
     "public_show_fast_vehicles": True,
+    # --- Bluetooth setup of neighbour nodes (see kits.py) ---
+    "ble_window_s": 10,              # open pairing window after power-on (0 = off)
+    "ble_window_mode": "open",       # "open" (no password) or "master" (master password)
+    "ble_window_policy": "every_boot",  # "every_boot" or "unclaimed_only"
+    # Operator recovery password, stored ONLY as a salted PBKDF2 hash:
+    # {"salt": hex, "iter": n, "hash": hex}. Nodes get this hash to check it.
+    "ble_master": None,
+    # --- Node relay mesh (see kits.py, wiki "Relay Mesh") ---
+    "relay_enabled": True,           # allow nodes to extend Wi-Fi for other nodes
+    "relay_default": True,           # admin default per node (owner must ALSO consent)
+    "relay_max_hops": 3,
+    "relay_mesh_id": None,           # hidden mesh network id, generated on first run
+    "relay_mesh_key": None,          # mesh password (sent only to this server's nodes)
+    # --- WireGuard VPN (see vpn.py) ---
+    "vpn_enabled": False,            # master switch for this server's VPN
+    "vpn_nodes_default": True,       # when the VPN is on: do nodes use it unless overridden?
+    "vpn_endpoint": "",              # public host/IP that nodes and peers dial, e.g. sirens.example.org
+    "vpn_port": 51820,               # UDP port forwarded on the router
+    "vpn_subnet": None,              # e.g. "10.88.16.0/20", picked at random on first run
     # Automatic updates (see updater.py).
     "update_check": True,            # check GitHub Releases daily
     "auto_update_firmware": True,    # download + publish new node firmware
@@ -149,6 +168,31 @@ MIGRATIONS: list[str] = [
         token_hash TEXT PRIMARY KEY,
         expires    REAL NOT NULL
     );
+    """,
+    # 2: neighbour kits (Bluetooth setup + owner controls) and WireGuard VPN
+    """
+    ALTER TABLE nodes ADD COLUMN ble_name TEXT;          -- Bluetooth name, e.g. "EST-ab12"
+    ALTER TABLE nodes ADD COLUMN ble_pop TEXT;           -- sticker code: the Bluetooth password until the owner changes it
+    ALTER TABLE nodes ADD COLUMN claim_code TEXT;        -- lets the neighbour's app become the owner
+    ALTER TABLE nodes ADD COLUMN owner_token_hash TEXT;  -- sha256 of the owner token (app)
+    ALTER TABLE nodes ADD COLUMN owner_label TEXT;       -- optional nickname set by the owner
+    ALTER TABLE nodes ADD COLUMN owner_claimed REAL;     -- when it was claimed
+    ALTER TABLE nodes ADD COLUMN owner_types TEXT;       -- JSON list chosen by the owner (NULL = all allowed)
+    ALTER TABLE nodes ADD COLUMN vpn_enabled INTEGER;    -- NULL = server default, 0/1 = admin override
+    ALTER TABLE nodes ADD COLUMN vpn_ip TEXT;            -- tunnel address, e.g. 10.88.16.12
+    ALTER TABLE nodes ADD COLUMN wg_private_key TEXT;    -- node key (admin-only; burned in by the flasher)
+    ALTER TABLE nodes ADD COLUMN wg_public_key TEXT;
+    ALTER TABLE nodes ADD COLUMN relay_admin INTEGER;    -- NULL = server default, 0/1 = admin override
+    ALTER TABLE nodes ADD COLUMN relay_owner INTEGER NOT NULL DEFAULT 0;  -- owner consent from the app
+    ALTER TABLE nodes ADD COLUMN uplink TEXT;            -- "wifi", "relay" or NULL (unknown), reported by the node
+    ALTER TABLE nodes ADD COLUMN parent_node TEXT;       -- node id it relays through (if any)
+    ALTER TABLE nodes ADD COLUMN hops INTEGER;           -- 0 = own Wi-Fi, 1+ = through relays
+    ALTER TABLE nodes ADD COLUMN relay_children INTEGER; -- nodes currently connected through it
+
+    ALTER TABLE peers ADD COLUMN vpn_enabled INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE peers ADD COLUMN wg_public_key TEXT;     -- the other server's WireGuard public key
+    ALTER TABLE peers ADD COLUMN wg_endpoint TEXT;       -- host:port of the other server's WireGuard
+    ALTER TABLE peers ADD COLUMN tunnel_ip TEXT;         -- the other server's tunnel address
     """,
 ]
 

@@ -13,12 +13,16 @@
 - [[Federation]]
 
 **Running a server**
+- [[Neighbour Node Setup]]
+- [[Relay Mesh]]
+- [[VPN]]
 - [[Configuration]]
 - [[Automatic Updates]]
 - [[Privacy and Legal]]
 
 **Hardware**
 - [[Hardware and Wiring]]
+- [[Power and Placement]]
 
 **Developers**
 - [[Developer Guide]]

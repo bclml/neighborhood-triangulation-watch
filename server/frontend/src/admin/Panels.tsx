@@ -2,103 +2,33 @@
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import type { AdminNode } from "./AdminPage";
-
-// ---------------------------------------------------------------- Nodes
-
-export function NodesPanel({ nodes, reload, picked }: { nodes: AdminNode[]; reload: () => void; picked: [number, number] | null }) {
-  const [name, setName] = useState("");
-  const [indoor, setIndoor] = useState(false);
-  const [created, setCreated] = useState<{ id: string; token: string } | null>(null);
-  const [err, setErr] = useState("");
-
-  const create = async () => {
-    setErr("");
-    try {
-      const body: Record<string, unknown> = { name };
-      if (indoor) {
-        if (!picked) return setErr("Click the map to set the node's fallback address first.");
-        body.fallback_lat = picked[0];
-        body.fallback_lon = picked[1];
-      }
-      setCreated(await api("/api/admin/nodes", { method: "POST", body }));
-      setName("");
-      reload();
-    } catch (e) {
-      setErr((e as Error).message);
-    }
-  };
-  const del = async (id: string) => {
-    if (!confirm(`Delete node ${id}? Its device token stops working.`)) return;
-    await api(`/api/admin/nodes/${id}`, { method: "DELETE" });
-    reload();
-  };
-  const real = nodes.filter((n) => !n.simulated);
-
-  return (
-    <div className="space-y-3">
-      <div className="bg-slate-950 border border-slate-800 rounded-lg p-3 space-y-2">
-        <h3 className="font-semibold text-sm">Register a node</h3>
-        <input className="input" placeholder="Name (avoid street addresses)" value={name} onChange={(e) => setName(e.target.value)} />
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={indoor} onChange={(e) => setIndoor(e.target.checked)} />
-          Indoor / no GPS: use a fixed address (click the map)
-        </label>
-        <button className="btn" disabled={!name} onClick={create}>Create node</button>
-        <p className="text-[11px] text-slate-500">Phase 2 adds the browser flasher at <a className="underline" href="/flash">/flash</a>, which does this step and writes the token to the device for you.</p>
-        {err && <p className="text-rose-400 text-sm">{err}</p>}
-        {created && (
-          <div className="text-xs bg-emerald-950 border border-emerald-800 rounded p-2 break-all">
-            <div>Node <b>{created.id}</b> created. Device token (shown once):</div>
-            <code className="block mt-1 text-emerald-300">{created.token}</code>
-          </div>
-        )}
-      </div>
-      <table className="w-full text-xs">
-        <thead className="text-slate-400"><tr><th className="text-left">Node</th><th>GPS</th><th>PPS</th><th>FW</th><th></th></tr></thead>
-        <tbody>
-          {real.map((n) => (
-            <tr key={n.id} className="border-t border-slate-800">
-              <td className="py-1">
-                <span className={n.online ? "text-green-400" : "text-slate-500"}>●</span> {n.name}
-                <div className="text-slate-500">{n.id}{n.origin !== "local" ? " (federated)" : ""}</div>
-              </td>
-              <td className="text-center">{n.gps_lock ? "✓" : n.fallback_lat != null ? "addr" : "–"}</td>
-              <td className="text-center">{n.pps_synced ? "✓" : "–"}</td>
-              <td className="text-center">{n.firmware ?? "–"}</td>
-              <td>{n.origin === "local" && <button className="text-rose-400" onClick={() => del(n.id)}>✕</button>}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {!real.length && <p className="text-sm text-slate-400">No real nodes yet.</p>}
-    </div>
-  );
-}
+import { NetSettings, NetworkSettings } from "./NetworkSettings";
 
 // ----------------------------------------------------------- Federation
 
 interface Peer {
   id: string; name: string; url: string | null; role: string; send_exact: boolean; enabled: boolean;
   has_outbound_key: boolean; last_ok: number | null; last_error: string | null;
+  vpn_enabled: boolean; wg_public_key: string | null; tunnel_ip: string | null;
 }
 
 export function FederationPanel() {
-  const [data, setData] = useState<{ server_id: string; peers: Peer[] } | null>(null);
-  const [form, setForm] = useState({ name: "", role: "peer", url: "", outbound_key: "", send_exact: false });
+  const [data, setData] = useState<{ server_id: string; peers: Peer[]; vpn_share: string; vpn_enabled: boolean } | null>(null);
+  const [form, setForm] = useState({ name: "", role: "peer", url: "", outbound_key: "", send_exact: false, vpn_enabled: false, vpn_share: "" });
   const [newKey, setNewKey] = useState<string | null>(null);
   const [err, setErr] = useState("");
-  const load = () => api<{ server_id: string; peers: Peer[] }>("/api/admin/federation/peers").then(setData);
+  const load = () => api<NonNullable<typeof data>>("/api/admin/federation/peers").then(setData);
   useEffect(() => { load(); }, []);
 
   const add = async () => {
     setErr("");
     try {
       const r = await api<{ inbound_key: string | null }>("/api/admin/federation/peers", {
-        method: "POST", body: { ...form, url: form.url || null, outbound_key: form.outbound_key || null },
+        method: "POST",
+        body: { ...form, url: form.url || null, outbound_key: form.outbound_key || null, vpn_share: form.vpn_share || null },
       });
       setNewKey(r.inbound_key);
-      setForm({ name: "", role: "peer", url: "", outbound_key: "", send_exact: false });
+      setForm({ name: "", role: "peer", url: "", outbound_key: "", send_exact: false, vpn_enabled: false, vpn_share: "" });
       load();
     } catch (e) {
       setErr((e as Error).message);
@@ -114,6 +44,13 @@ export function FederationPanel() {
         Connect neighbouring servers so boundary events can be triangulated together. This server's id:{" "}
         <code>{data?.server_id}</code>
       </p>
+      {data && (
+        <details className="bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs">
+          <summary className="cursor-pointer font-semibold text-sm">This server's VPN details (for the other admin)</summary>
+          {!data.vpn_enabled && <p className="text-amber-300 mt-1">Turn the VPN on in Settings to use it between servers.</p>}
+          <textarea readOnly className="input mt-2 font-mono text-[10px] h-20" value={data.vpn_share} onFocus={(e) => e.target.select()} />
+        </details>
+      )}
       <div className="bg-slate-950 border border-slate-800 rounded-lg p-3 space-y-2">
         <h3 className="font-semibold">Add connected server</h3>
         <input className="input" placeholder="Name, e.g. North Side server" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
@@ -129,6 +66,14 @@ export function FederationPanel() {
             <input type="checkbox" className="mt-1" checked={form.send_exact} onChange={(e) => setForm({ ...form, send_exact: e.target.checked })} />
             <span>Trusted: share <b>exact</b> node coordinates (needed for joint TDOA). Leave off to share fuzzed positions only.</span>
           </label>
+        )}
+        <label className="flex items-start gap-2">
+          <input type="checkbox" className="mt-1" checked={form.vpn_enabled} onChange={(e) => setForm({ ...form, vpn_enabled: e.target.checked })} />
+          <span>Connect through the VPN (WireGuard). Off = HTTPS over the public internet.</span>
+        </label>
+        {form.vpn_enabled && (
+          <textarea className="input font-mono text-[10px] h-16" placeholder="Paste their VPN details (estvpn1:…)"
+            value={form.vpn_share} onChange={(e) => setForm({ ...form, vpn_share: e.target.value })} />
         )}
         <button className="btn" disabled={!form.name} onClick={add}>Add</button>
         {err && <p className="text-rose-400">{err}</p>}
@@ -154,6 +99,16 @@ export function FederationPanel() {
           <div className="flex gap-3 text-xs">
             <label><input type="checkbox" checked={p.enabled} onChange={(e) => patch(p.id, { enabled: e.target.checked })} /> enabled</label>
             {p.role !== "spoke" && <label><input type="checkbox" checked={p.send_exact} onChange={(e) => patch(p.id, { send_exact: e.target.checked })} /> exact coords</label>}
+            <label title={p.wg_public_key ? "" : "Paste their VPN details first"}>
+              <input type="checkbox" checked={p.vpn_enabled} disabled={!p.wg_public_key}
+                onChange={(e) => patch(p.id, { vpn_enabled: e.target.checked })} /> VPN
+            </label>
+            {!p.wg_public_key && (
+              <button className="text-sky-400" onClick={() => {
+                const v = prompt("Paste their VPN details (estvpn1:…)");
+                if (v) patch(p.id, { vpn_share: v, vpn_enabled: true }).catch((e) => alert(e.message));
+              }}>add VPN</button>
+            )}
             <button className="text-rose-400 ml-auto" onClick={() => del(p.id)}>remove</button>
           </div>
         </div>
@@ -191,7 +146,7 @@ export function PairingPanel() {
 
 // ------------------------------------------------------------- Settings
 
-interface Settings {
+interface Settings extends NetSettings {
   server_name: string; fuzz_radius_m: number; temperature_c: number; public_map_open: boolean;
   public_show_impulse_class: boolean; demo_center: [number, number] | null;
   update_check: boolean; auto_update_firmware: boolean; update_channel: "stable" | "beta";
@@ -301,6 +256,7 @@ export function SettingsPanel({ picked, onRecenter }: { picked: [number, number]
         </div>
       </div>
       <SoundTypes s={s} save={save} />
+      <NetworkSettings s={s} save={save} />
       <fieldset className="border border-slate-800 rounded-lg p-3 space-y-2">
         <legend className="px-1 text-slate-400">Automatic updates</legend>
         <label className="flex items-center gap-2">

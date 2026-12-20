@@ -23,6 +23,7 @@ cd server && pytest -q
 | Test file | Covers |
 |---|---|
 | `test_tdoa.py` | Solver accuracy, echo rejection (also a benchmark) |
+| `test_kits_vpn.py` | Stickers, owner claim and controls, Bluetooth rules, relay consent, VPN config, tunnel enforcement, server-to-server VPN |
 | `test_engine.py` | API → engine → events, privacy of public views, indoor fallback, federation round trip and dedupe, sound-type switches, a real-time simulator run |
 
 CI (`.github/workflows/server-tests.yml`) runs these and builds the dashboard on every push.

@@ -9,6 +9,7 @@
 #   * The `watchtower` service checks for a new server image every night at
 #     03:30 and restarts the tracker if there is one. Remove that service (or
 #     set its profile) to update by hand with `docker compose pull && docker compose up -d`.
+#   * The optional VPN sidecar (profile "vpn") is updated the same way.
 #   * Node firmware updates are handled by the server itself (Settings ->
 #     Automatic updates). The Android app checks for updates on launch.
 
@@ -24,6 +25,9 @@ services:
     restart: unless-stopped
     ports:
       - "${PORT:-8000}:8000"
+      # WireGuard VPN (only used when the "vpn" profile runs and the VPN is
+      # switched on in Settings). Forward this UDP port on your router.
+      - "${VPN_PORT:-51820}:${VPN_PORT:-51820}/udp"
     volumes:
       - tracker-data:/data
     environment:
@@ -35,6 +39,23 @@ services:
       # GitHub "owner/repo" whose Releases provide updates (firmware + notices).
       UPDATE_REPO: ${UPDATE_REPO:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+
+  # WireGuard sidecar. Start with:  docker compose --profile vpn up -d
+  # (or put COMPOSE_PROFILES=vpn in .env). Needs a Linux kernel with
+  # WireGuard (5.6+, including Raspberry Pi OS) and NET_ADMIN.
+  vpn:
+    profiles: ["vpn"]
+    image: ${VPN_IMAGE:-ghcr.io/your-org/emergency-sirens-detector-vpn:latest}
+    build: ./vpn
+    container_name: siren-tracker-vpn
+    restart: unless-stopped
+    network_mode: "service:tracker"   # share the tracker's network: wg0 lives next to the API
+    cap_add:
+      - NET_ADMIN
+    volumes:
+      - tracker-data:/data
     labels:
       - "com.centurylinklabs.watchtower.enable=true"
 

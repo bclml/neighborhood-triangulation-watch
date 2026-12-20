@@ -31,11 +31,14 @@ from fastapi.staticfiles import StaticFiles
 
 from . import auth, config
 from .api import router
+from .api_ext import router as ext_router
 from .db import Database
 from .engine import Engine
 from .federation import FederationService
+from .kits import KitService
 from .simulator import Simulator
 from .updater import Updater
+from .vpn import VPNManager
 from .ws import LiveHub
 
 log = logging.getLogger("tracker")
@@ -49,6 +52,8 @@ class AppContext:
     federation: FederationService
     simulator: Simulator
     updater: Updater
+    vpn: VPNManager
+    kits: KitService
     secret: bytes
 
 
@@ -87,7 +92,11 @@ def build_context(data_dir: Path) -> AppContext:
     engine = Engine(db, hub, secret)
     federation = FederationService(db, engine)
     simulator = Simulator(db, engine, hub, federation)
-    return AppContext(db, hub, engine, federation, simulator, Updater(db), secret)
+    vpn = VPNManager(db, data_dir)
+    federation.vpn = vpn
+    kits = KitService(db, engine, vpn)
+    vpn.apply()   # make sure the sidecar has a current config after restarts
+    return AppContext(db, hub, engine, federation, simulator, Updater(db), vpn, kits, secret)
 
 
 def create_app(data_dir: Path | None = None, start_background: bool = True) -> FastAPI:
@@ -110,6 +119,7 @@ def create_app(data_dir: Path | None = None, start_background: bool = True) -> F
 
     app = FastAPI(title="Neighbourhood Acoustic & Siren Tracker", version="0.1.0", lifespan=lifespan)
     app.include_router(router)
+    app.include_router(ext_router)
 
     @app.get("/healthz")
     def healthz():

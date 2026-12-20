@@ -21,6 +21,14 @@ const TRACK_VISIBLE_S = 30;      // a moving track disappears 30 s after its las
 const AMBIENT_VISIBLE_S = 60;
 const RING_PERIOD_MS = 2200;
 
+export interface RelayLink {
+  child: string;
+  parent: string;
+  hops: number | null;
+  from: [number, number];
+  to: [number, number];
+}
+
 interface Props {
   events: TrackerEvent[];
   nodes: PublicNode[];
@@ -31,6 +39,7 @@ interface Props {
   onMapClick?: (lat: number, lon: number) => void;
   onCenterChange?: (lat: number, lon: number) => void;
   showMethods?: boolean;
+  relayLinks?: RelayLink[];   // admin only: which node relays through which
 }
 
 function ExpandingRing({ lat, lon, color, maxRadius }: { lat: number; lon: number; color: string; maxRadius: number }) {
@@ -136,6 +145,14 @@ export default function LiveMap(p: Props) {
       />
       <Recenter center={p.center} />
       <ClickCapture onMapClick={p.onMapClick} onCenterChange={p.onCenterChange} />
+
+      {/* Relay mesh links (admin only, exact positions) */}
+      {(p.relayLinks ?? []).map((l) => (
+        <Polyline key={`${l.child}-${l.parent}`} positions={[l.from, l.to]}
+          pathOptions={{ color: "#a3e635", weight: 2, dashArray: "6 6", opacity: 0.8 }}>
+          <Tooltip>{l.child} relays through {l.parent}</Tooltip>
+        </Polyline>
+      ))}
 
       {/* Sensor nodes */}
       {(p.adminNodes ?? []).map((n) =>

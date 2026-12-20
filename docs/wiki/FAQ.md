@@ -27,5 +27,17 @@ Yes: *Settings → Sound types → Recognize*. See [[Sound Types]].
 **Why is the map blank?**
 Map tiles come from OpenStreetMap, so the viewer's browser needs internet access.
 
+**Can my neighbour's node use my Wi-Fi?**
+Only if you turn on relaying in the app, and then only other sensor nodes can, never phones or computers. See [[Relay Mesh]].
+
+**Does the operator learn my Wi-Fi password?**
+No. It goes from your phone to the node over Bluetooth only.
+
+**How much power does a node use?**
+About 0.7–0.9 W (about $1 a year), or 1–1.3 W as a relay. See [[Power and Placement]].
+
+**Does the VPN work if my ISP is different from the server's?**
+Yes. Only the server needs one reachable UDP port (and no CGNAT). See [[VPN]].
+
 **Where's my data?**
 In the Docker volume `tracker-data`. Detections and events are deleted after 6 hours.

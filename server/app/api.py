@@ -19,6 +19,8 @@ Nodes (ESP32 firmware, authenticated by device token)
 Federation (other servers, X-Federation-Key header)
     POST /api/federation/ingest
 
+Kits, owners, relay and VPN endpoints live in api_ext.py.
+
 Admin (Bearer session token)
     POST /api/admin/setup | /login | /logout
     GET/PUT /api/admin/settings
@@ -97,6 +99,11 @@ class HeartbeatIn(BaseModel):
     gps_lock: bool = False
     pps_synced: bool = False
     firmware: str | None = None
+    # How the node reaches the network (relay mesh, see kits.py).
+    uplink: str | None = Field(None, pattern="^(wifi|relay)$")
+    parent_node: str | None = None     # node id it relays through
+    hops: int | None = Field(None, ge=0, le=10)
+    relay_children: int | None = Field(None, ge=0, le=50)
 
 
 class SetupIn(BaseModel):
@@ -122,6 +129,20 @@ class SettingsIn(BaseModel):
     hidden_public_types: list[str] | None = None
     fast_vehicle_kmh: int | None = Field(None, ge=20, le=200)
     public_show_fast_vehicles: bool | None = None
+    # Bluetooth setup of neighbour nodes
+    ble_window_s: int | None = Field(None, ge=0, le=120)
+    ble_window_mode: str | None = Field(None, pattern="^(open|master)$")
+    ble_window_policy: str | None = Field(None, pattern="^(every_boot|unclaimed_only)$")
+    ble_master_password: str | None = Field(None, min_length=8, max_length=64)   # write-only
+    # Relay mesh
+    relay_enabled: bool | None = None
+    relay_default: bool | None = None
+    relay_max_hops: int | None = Field(None, ge=1, le=6)
+    # WireGuard VPN
+    vpn_enabled: bool | None = None
+    vpn_nodes_default: bool | None = None
+    vpn_endpoint: str | None = Field(None, max_length=253)
+    vpn_port: int | None = Field(None, ge=1, le=65535)
 
 
 class NodeIn(BaseModel):
@@ -136,6 +157,9 @@ class PeerIn(BaseModel):
     url: str | None = None
     send_exact: bool = False
     outbound_key: str | None = None
+    # Server-to-server VPN: paste the other server's "estvpn1:..." string.
+    vpn_enabled: bool = False
+    vpn_share: str | None = None
 
 
 class PeerPatch(BaseModel):
@@ -144,6 +168,8 @@ class PeerPatch(BaseModel):
     send_exact: bool | None = None
     enabled: bool | None = None
     outbound_key: str | None = None
+    vpn_enabled: bool | None = None
+    vpn_share: str | None = None
 
 
 # ======================================================================
@@ -236,6 +262,19 @@ async def ws_live(ws: WebSocket, key: str | None = None, token: str | None = Non
 # ======================================================================
 
 
+def _check_vpn_source(c, request: Request, node: dict) -> None:
+    """Nodes switched to VPN must send detections through their own tunnel.
+
+    The sidecar shares the server's network namespace, so requests arriving
+    over WireGuard come from the node's tunnel address. A copied device
+    token is useless from anywhere else.
+    """
+    if c.vpn.node_uses_vpn(node):
+        host = request.client.host if request.client else None
+        if host != node["vpn_ip"]:
+            raise HTTPException(status_code=403, detail="This node must connect through its VPN tunnel")
+
+
 def _check_device(c, node_id: str, token: str) -> dict:
     node = c.db.one("SELECT * FROM nodes WHERE id=? AND origin='local'", (node_id,))
     if not node or not node["token_hash"] or not hmac.compare_digest(node["token_hash"], auth.sha256(token)):
@@ -248,12 +287,14 @@ def _check_device(c, node_id: str, token: str) -> dict:
 @router.post("/api/detections")
 async def post_detection(request: Request, d: DetectionIn):
     c = ctx(request)
-    _check_device(c, d.node_id, d.auth_token)
+    node = _check_device(c, d.node_id, d.auth_token)
+    _check_vpn_source(c, request, node)
     payload = d.model_dump()
-    if d.event_type not in c.engine.enabled_types():
-        # Not an error: the admin switched this type off. Nodes learn the
-        # current list from the heartbeat reply and stop sending it.
-        return {"ok": True, "ignored": "type disabled on this server"}
+    if d.event_type not in c.kits.effective_types(node):
+        # Not an error: the admin (server-wide) or the node's owner switched
+        # this type off. Nodes learn the current list from the heartbeat
+        # reply and stop sending it.
+        return {"ok": True, "ignored": "type disabled for this node"}
     det_id = c.engine.ingest(payload)
     if det_id is None:
         raise HTTPException(status_code=422, detail="No GPS fix and no fallback address registered")
@@ -270,13 +311,17 @@ def heartbeat(request: Request, h: HeartbeatIn):
     if lat is None and node["fallback_lat"] is not None:
         flat, flon = c.engine.fuzz(node["id"], node["fallback_lat"], node["fallback_lon"])
     c.db.execute(
-        "UPDATE nodes SET lat=?, lon=?, fuzz_lat=?, fuzz_lon=?, gps_lock=?, pps_synced=?, firmware=?, last_seen=? "
-        "WHERE id=?",
-        (lat, lon, flat, flon, int(gps_ok), int(h.pps_synced), h.firmware, time.time(), node["id"]),
+        "UPDATE nodes SET lat=?, lon=?, fuzz_lat=?, fuzz_lon=?, gps_lock=?, pps_synced=?, firmware=?, last_seen=?, "
+        "uplink=?, parent_node=?, hops=?, relay_children=? WHERE id=?",
+        (lat, lon, flat, flon, int(gps_ok), int(h.pps_synced), h.firmware, time.time(),
+         h.uplink, h.parent_node, h.hops, h.relay_children, node["id"]),
     )
-    # The reply tells the node which sound types to classify and report.
-    return {"ok": True, "server_time_us": int(time.time() * 1e6),
-            "enabled_types": sorted(c.engine.enabled_types())}
+    # Heartbeats are accepted with or without the VPN, so a node that was
+    # just switched to VPN can still fetch its tunnel config here.
+    # The reply carries everything the admin or owner may have changed:
+    # sound types, Bluetooth rules, relay permission and VPN config.
+    node = c.db.one("SELECT * FROM nodes WHERE id=?", (node["id"],))
+    return {"ok": True, "server_time_us": int(time.time() * 1e6), **c.kits.node_runtime_config(node)}
 
 
 @router.get("/api/firmware/latest")
@@ -318,6 +363,10 @@ async def federation_ingest(request: Request, x_federation_key: str | None = Hea
     peer = c.federation.peer_for_key(x_federation_key)
     if not peer:
         raise HTTPException(status_code=401, detail="Unknown federation key")
+    # A peer linked by VPN must also come through its tunnel.
+    if peer["vpn_enabled"] and c.vpn.enabled:
+        if (request.client.host if request.client else None) != peer["tunnel_ip"]:
+            raise HTTPException(status_code=403, detail="This server must connect through the VPN tunnel")
     body = await request.json()
     if not isinstance(body, dict) or len(body.get("detections", [])) > 1000:
         raise HTTPException(status_code=400, detail="Bad batch")
@@ -361,8 +410,9 @@ def admin_logout(request: Request, authorization: str = Header()):
 def get_settings(request: Request):
     c = ctx(request)
     s = c.db.get_settings()
-    for secret in ("admin_password_hash", "guest_key"):
+    for secret in ("admin_password_hash", "guest_key", "relay_mesh_key"):
         s.pop(secret, None)
+    s["ble_master_set"] = bool(s.pop("ble_master", None))
     # Resolve "None = catalog default" so the UI always gets real lists.
     s["enabled_types"] = sorted(c.engine.enabled_types())
     s["hidden_public_types"] = sorted(c.engine.hidden_public_types())
@@ -378,8 +428,16 @@ def put_settings(request: Request, body: SettingsIn):
             unknown = set(changes[key]) - set(catalog.CATALOG)
             if unknown:
                 raise HTTPException(status_code=400, detail=f"Unknown sound types: {sorted(unknown)}")
+    pw = changes.pop("ble_master_password", None)
+    if pw:
+        from .kits import hash_master_password
+        c.db.set_setting("ble_master", hash_master_password(pw))
+    if changes.get("vpn_endpoint"):
+        changes["vpn_endpoint"] = changes["vpn_endpoint"].strip()
     for k, v in changes.items():
         c.db.set_setting(k, v)
+    if any(k.startswith("vpn_") for k in changes):
+        c.vpn.apply()
     if "fuzz_radius_m" in changes:
         c.engine.refuzz_all_nodes()
     return get_settings(request)
@@ -388,10 +446,19 @@ def put_settings(request: Request, body: SettingsIn):
 @router.get("/api/admin/nodes", dependencies=[auth.AdminDep])
 def admin_nodes(request: Request):
     now = time.time()
-    rows = ctx(request).db.all("SELECT * FROM nodes ORDER BY origin, id")
+    c = ctx(request)
+    rows = c.db.all("SELECT * FROM nodes ORDER BY origin, id")
+    vstat = c.vpn.status()
     for r in rows:
-        r.pop("token_hash", None)
         r["online"] = bool(r["last_seen"] and now - r["last_seen"] < ONLINE_AFTER_S)
+        r["claimed"] = bool(r["owner_token_hash"])
+        r["vpn_active"] = c.vpn.node_uses_vpn(r)
+        r["vpn_handshake_age_s"] = c.vpn.handshake_age(r["wg_public_key"], vstat) if r["vpn_active"] else None
+        r["relay_allowed"] = c.kits.relay_allowed(r)
+        r["owner_types"] = json.loads(r["owner_types"]) if r["owner_types"] else None
+        # Secrets stay out of the list; stickers and flash bundles have their own endpoints.
+        for k in ("token_hash", "owner_token_hash", "wg_private_key", "ble_pop", "claim_code"):
+            r.pop(k, None)
     return rows
 
 
@@ -409,6 +476,7 @@ def admin_create_node(request: Request, body: NodeIn):
         "VALUES(?,?,?,?,?,?,?,?)",
         (node_id, body.name, auth.sha256(token), body.fallback_lat, body.fallback_lon, flat, flon, time.time()),
     )
+    c.kits.ensure_kit_fields(node_id)
     return {"id": node_id, "token": token}
 
 
@@ -425,7 +493,9 @@ def admin_rotate_node(request: Request, node_id: str):
 
 @router.delete("/api/admin/nodes/{node_id}", dependencies=[auth.AdminDep])
 def admin_delete_node(request: Request, node_id: str):
-    ctx(request).db.execute("DELETE FROM nodes WHERE id=?", (node_id,))
+    c = ctx(request)
+    c.db.execute("DELETE FROM nodes WHERE id=?", (node_id,))
+    c.vpn.apply()
     return {"ok": True}
 
 
@@ -458,18 +528,40 @@ def admin_rotate_guest(request: Request):
 @router.get("/api/admin/federation/peers", dependencies=[auth.AdminDep])
 def list_peers(request: Request):
     c = ctx(request)
-    return {"server_id": c.db.get_setting("server_id"), "peers": c.federation.list_peers()}
+    return {"server_id": c.db.get_setting("server_id"), "peers": c.federation.list_peers(),
+            "vpn_share": c.vpn.share_string(), "vpn_enabled": c.vpn.enabled}
 
 
 @router.post("/api/admin/federation/peers", dependencies=[auth.AdminDep])
 def create_peer(request: Request, body: PeerIn):
-    return ctx(request).federation.create_peer(body.name, body.role, body.url, body.send_exact, body.outbound_key)
+    c = ctx(request)
+    out = c.federation.create_peer(body.name, body.role, body.url, body.send_exact, body.outbound_key)
+    _apply_peer_vpn(c, out["id"], body.vpn_enabled, body.vpn_share)
+    return out
+
+
+def _apply_peer_vpn(c, peer_id: str, enabled: bool | None, share: str | None) -> None:
+    """Store the other server's WireGuard details and rebuild the VPN config."""
+    if share:
+        try:
+            info = c.vpn.parse_share_string(share)
+        except (ValueError, KeyError) as e:
+            raise HTTPException(status_code=400, detail=f"VPN details: {e}") from e
+        c.db.execute("UPDATE peers SET wg_public_key=?, wg_endpoint=?, tunnel_ip=? WHERE id=?",
+                     (info["public_key"], info.get("endpoint"), info["tunnel_ip"], peer_id))
+    if enabled is not None:
+        row = c.db.one("SELECT wg_public_key FROM peers WHERE id=?", (peer_id,))
+        if enabled and not (row and row["wg_public_key"]):
+            raise HTTPException(status_code=400, detail="Paste the other server's VPN details first")
+        c.db.execute("UPDATE peers SET vpn_enabled=? WHERE id=?", (int(enabled), peer_id))
+    c.vpn.apply()
 
 
 @router.patch("/api/admin/federation/peers/{peer_id}", dependencies=[auth.AdminDep])
 def patch_peer(request: Request, peer_id: str, body: PeerPatch):
     c = ctx(request)
     changes = body.model_dump(exclude_unset=True)
+    _apply_peer_vpn(c, peer_id, changes.pop("vpn_enabled", None), changes.pop("vpn_share", None))
     cols = {"name": "name", "url": "url", "send_exact": "send_exact", "enabled": "enabled", "outbound_key": "outbound_key"}
     for k, v in changes.items():
         if isinstance(v, bool):
@@ -477,12 +569,15 @@ def patch_peer(request: Request, peer_id: str, body: PeerPatch):
         if k == "url" and v:
             v = v.rstrip("/")
         c.db.execute(f"UPDATE peers SET {cols[k]}=? WHERE id=?", (v, peer_id))
+    c.vpn.apply()
     return {"ok": True}
 
 
 @router.delete("/api/admin/federation/peers/{peer_id}", dependencies=[auth.AdminDep])
 def delete_peer(request: Request, peer_id: str):
-    ctx(request).db.execute("DELETE FROM peers WHERE id=?", (peer_id,))
+    c = ctx(request)
+    c.db.execute("DELETE FROM peers WHERE id=?", (peer_id,))
+    c.vpn.apply()
     return {"ok": True}
 
 

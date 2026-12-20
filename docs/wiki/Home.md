@@ -18,7 +18,10 @@ A self-hosted, open-source **Neighbourhood Acoustic & Siren Tracker**. Small ESP
 | Use the map and admin console | [[Dashboard Guide]] |
 | Test with virtual nodes | [[Simulator]] |
 | Connect neighbouring servers | [[Federation]] |
-| Build a sensor node | [[Hardware and Wiring]] |
+| Build a sensor node | [[Hardware and Wiring]], [[Power and Placement]] |
+| Hand nodes to neighbours (Bluetooth Wi-Fi setup) | [[Neighbour Node Setup]] |
+| Extend Wi-Fi between nodes | [[Relay Mesh]] |
+| Use a VPN for nodes and servers | [[VPN]] |
 | Keep everything up to date | [[Automatic Updates]] |
 | Understand privacy and the law | [[Privacy and Legal]] |
 | Write firmware or an app against the server | [[Node Telemetry Protocol]], [[API Reference]] |

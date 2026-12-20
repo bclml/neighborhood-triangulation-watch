@@ -8,7 +8,8 @@ Interactive docs are built in: **`http://<server>:8000/docs`** (Swagger UI) and 
 |---|---|
 | Public viewer | Nothing, if the map is public. Otherwise `?key=<guest key>`. |
 | Admin | `Authorization: Bearer <session token>` from `/api/admin/login` |
-| Node | `node_id` + `auth_token` in the body |
+| Node | `node_id` + `auth_token` in the body (plus its tunnel address when on VPN) |
+| Node owner (app) | `X-Owner-Token` header, from `/api/owner/claim` |
 | Federated server | `X-Federation-Key` header |
 
 ## Public
@@ -61,6 +62,29 @@ See [[Federation]].
 | DELETE | `/api/admin/simulator/nodes` | Remove virtual nodes |
 | GET | `/api/admin/updates` | Update status |
 | POST | `/api/admin/updates/check` | Check now |
+
+## Neighbour kits, relay and VPN (admin)
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/admin/kits` | `{count, name_prefix}` → nodes + tokens (once) + stickers |
+| GET | `/api/admin/stickers?ids=` | Sticker QR data |
+| PATCH | `/api/admin/nodes/{id}` | Name, `vpn_enabled`, `relay_admin`, clear overrides |
+| POST | `/api/admin/nodes/{id}/release` | Remove the owner |
+| POST | `/api/admin/nodes/{id}/rotate-codes` | New sticker + claim code |
+| POST | `/api/admin/nodes/{id}/flash-bundle` | Everything the flasher writes (rotates the token) |
+| GET | `/api/admin/nodes/{id}/vpn-config` | WireGuard config text |
+| GET | `/api/admin/vpn` | Tunnel status and share string |
+| GET | `/api/admin/relay` | Relay links for the map |
+
+## Owner (Android app)
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/owner/claim` | `{node_id, claim_code, label?}` → `owner_token` |
+| GET | `/api/owner/nodes/{id}` | Status of my node |
+| PATCH | `/api/owner/nodes/{id}` | `label`, `my_types`, `reset_types`, `relay_opt_in` |
+| POST | `/api/owner/nodes/{id}/release` | Give it back |
 
 ## Event object
 
