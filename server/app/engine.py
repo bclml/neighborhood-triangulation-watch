@@ -495,6 +495,19 @@ class Engine:
              "radius_m": h["radius_m"]}
             for h in ev.get("heat", []) if fuzz.get(h["node_id"], (None,))[0] is not None
         ]
+        # Events heard by fewer than 3 nodes are located from the nodes' own
+        # exact positions (one node: the position IS the node's; two: their
+        # midpoint). Publicly, place them at the centre of the fuzzed node
+        # positions instead, and drop the per-method breakdown, which repeats
+        # the exact coordinates.
+        if ev.get("mode") == "heatmap" or ev.get("node_count", 0) < 3:
+            if not pub["heat"]:
+                return None
+            pub["lat"] = sum(h["lat"] for h in pub["heat"]) / len(pub["heat"])
+            pub["lon"] = sum(h["lon"] for h in pub["heat"]) / len(pub["heat"])
+            pub["uncertainty_m"] = max(float(ev.get("uncertainty_m") or 0),
+                                       float(self.db.get_setting("fuzz_radius_m")))
+            pub.pop("methods", None)
         if not self.db.get_setting("public_show_impulse_class") and pub["event_type"] in IMPULSE_TYPES:
             pub["event_type"] = "impulsive_bang"
         return pub

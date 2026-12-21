@@ -54,6 +54,8 @@ After solving, the engine also:
 
 With fewer than 3 synced nodes (or indoor nodes with no GPS), the server estimates a rough **range** from loudness using the inverse square law (about 6 dB quieter for each doubling of distance) and draws a translucent circle per node. The event is placed at the loudness-weighted centre. Treat it as "somewhere around here".
 
+With only one or two nodes, that centre is built from the nodes' exact positions (with one node it *is* the node's position). So the public map and the app place these events at the centre of the nodes' **fuzzed** positions instead, with an uncertainty of at least the privacy radius, and leave out the per-method breakdown. Admins still see the exact estimate.
+
 ## Measured accuracy (simulator)
 
 | Scenario (12 nodes, 0.5 ms jitter, 10–15 % echoes) | Median error |

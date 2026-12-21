@@ -19,7 +19,7 @@ You are picking up **Neighborhood Triangulation Watch**, an open-source, self-ho
 ```bash
 cd server && pip install -r requirements-dev.txt
 uvicorn app.main:app --reload                 # API + dashboard on :8000
-pytest -q                                     # 22 tests, incl. a ~10 s real-time simulator run
+pytest -q                                     # 26 tests, incl. a ~10 s real-time simulator run
 cd frontend && npm install && npm run dev     # hot-reload dashboard on :5173
 npm test                                      # NVS image vs Espressif's nvs_partition_gen (golden file)
 cd firmware && pio run                        # firmware build (ESP-IDF 5.5 via pioarduino 55.03.39)

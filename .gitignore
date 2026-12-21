@@ -24,5 +24,7 @@ local.properties
 # Local Claude Code preview config
 .claude/
 # ESP-IDF generated config (sdkconfig.defaults is the source)
+firmware/sdkconfig
 firmware/sdkconfig.*
+!firmware/sdkconfig.defaults
 firmware/managed_components/

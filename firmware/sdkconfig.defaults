@@ -1,0 +1,45 @@
+# ESP-IDF settings for the node firmware (ESP32-S3, 8 MB flash).
+#
+# NOTE FOR CONTRIBUTORS
+# This file is the source of the build configuration. ESP-IDF generates
+# sdkconfig.esp32s3 from it on the first build; that generated file is
+# git-ignored. To change a setting, edit it here, delete the generated file
+# and rebuild. Every line below is needed by a module in src/ (named in the
+# comments). Keep the flash settings in step with partitions.csv, the
+# flasher's layout.ts and the merge_bin call in .github/workflows/firmware.yml.
+
+# --- Flash and partitions (partitions.csv needs 8 MB) ----------------------
+CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# --- OTA with rollback (ota.c) -----------------------------------------------
+# A new image boots as "pending verify"; ota.c marks it valid once it has
+# reached the server. If it never does, the bootloader returns to the old one.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+
+# --- Bluetooth provisioning (ble_setup.c) -----------------------------------
+# NimBLE is smaller than Bluedroid; the node is a BLE peripheral only.
+CONFIG_BT_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=y
+CONFIG_BT_NIMBLE_ROLE_BROADCASTER=y
+CONFIG_BT_NIMBLE_ROLE_CENTRAL=n
+CONFIG_BT_NIMBLE_ROLE_OBSERVER=n
+# Security 0 for the "open" pairing window, security 1 (proof of possession)
+# for the sticker code, owner password and master password.
+CONFIG_ESP_PROTOCOMM_SUPPORT_SECURITY_VERSION_0=y
+CONFIG_ESP_PROTOCOMM_SUPPORT_SECURITY_VERSION_1=y
+
+# --- HTTPS to the server and GitHub (uplink.c, ota.c) -----------------------
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_FULL=y
+CONFIG_ESP_HTTP_CLIENT_ENABLE_HTTPS=y
+
+# --- CPU, timing and memory (audio.c, gps_clock.c) --------------------------
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_FREERTOS_HZ=1000
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=6144

@@ -165,3 +165,35 @@ def test_sound_type_selection_and_visibility(client):
     client.post("/api/detections", json=det)
     ev = asyncio.run(ctx.engine.tick(force=True))[0]
     assert ev["event_type"] == "construction" and ctx.engine.public_view(ev) is None
+
+
+@pytest.mark.parametrize("event_type,n_nodes", [("gunshot", 1), ("siren", 1), ("gunshot", 2), ("siren", 2)])
+def test_few_node_events_hide_exact_positions(client, event_type, n_nodes):
+    """Rule 2: an event heard by 1-2 nodes is located at those nodes, so the
+    public view must not publish that spot (or the per-method breakdown)."""
+    h = admin(client)
+    client.put("/api/admin/settings", json={"public_map_open": True}, headers=h)
+    frame = LocalFrame(*CENTER)
+    exact = []
+    t0 = int(time.time() * 1e6)
+    for i in range(n_nodes):
+        n = client.post("/api/admin/nodes", json={"name": f"n{i}"}, headers=h).json()
+        lat, lon = frame.to_latlon(300 * i, 0)
+        exact.append((lat, lon))
+        r = client.post("/api/detections", json={
+            "node_id": n["id"], "auth_token": n["token"], "lat": lat, "lon": lon, "gps_lock": True,
+            "pps_synced": True, "event_type": event_type, "confidence": 0.9, "peak_db": 90,
+            "onset_microsecond_timestamp": t0 + i * 1000,
+        })
+        assert r.status_code == 200, r.text
+    asyncio.run(client.app.state.ctx.engine.tick(force=True))
+
+    admin_ev = client.get("/api/admin/events", headers=h).json()
+    pub = client.get("/api/public/events").json()
+    assert len(admin_ev) == 1 and len(pub) == 1
+    ev = pub[0]
+    assert "methods" not in ev
+    # Not on a node, and not on the admin-only (exact-derived) location.
+    for lat, lon in exact + [(admin_ev[0]["lat"], admin_ev[0]["lon"])]:
+        assert haversine_m(ev["lat"], ev["lon"], lat, lon) > 1.0
+    assert ev["uncertainty_m"] >= 150
