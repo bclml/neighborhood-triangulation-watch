@@ -10,6 +10,8 @@ pio run                         # build
 python test/host/run.py         # detector tests on your PC (gcc, clang, or: pip install ziglang)
 ```
 
+Build settings (8 MB flash, partition table, Bluetooth/NimBLE, provisioning security, OTA rollback, HTTPS certificate bundle) live in `firmware/sdkconfig.defaults`. ESP-IDF generates `sdkconfig.esp32s3` from it on the first build; that file is git-ignored, so delete it after editing the defaults. Use PlatformIO Core 6.1.19 (`pip install "platformio==6.1.19"`): 6.2 brings a newer SCons that the pinned pioarduino platform can't use.
+
 To put it on a node, use the dashboard's **Flash** tab ([[Flashing Nodes]]). It writes the firmware and the node's identity. A plain `pio run -t upload` writes only the firmware: the node then logs *"No node identity"* until it has been through the Flash tab once.
 
 Release builds come from CI: pushing a tag `vX.Y.Z` builds `firmware-X.Y.Z.bin` (OTA) and `firmware-X.Y.Z-factory.bin` (Flash tab), each with a `.sha256`, and attaches them to the GitHub Release. Servers pick them up automatically ([[Automatic Updates]]).
