@@ -14,7 +14,7 @@ state.
 
 Static files:
     /         React dashboard (server/frontend, built by Vite)
-    /flash    browser flasher (Phase 2, /flasher); placeholder until then
+    /flash    redirects to the Flash tab of the admin console (browser flasher)
 """
 from __future__ import annotations
 

@@ -6,13 +6,15 @@ You are picking up **Neighborhood Triangulation Watch**, an open-source, self-ho
 
 | Phase | Scope | State |
 |---|---|---|
-| 1 | Server, TDOA engine, federation, simulator, dashboard, Docker, auto-updates, legal, wiki | ✅ done, 17 tests passing |
+| 1 | Server, TDOA engine, federation, simulator, dashboard, Docker, auto-updates, legal, wiki | ✅ done, 26 server tests passing |
 | 1+ | Neighbour kits (Bluetooth setup, owners), relay mesh, WireGuard VPN, 19 sound types | ✅ server side done |
 | 2a | Browser flasher: **Flash** tab in the admin console (`/flash` redirects there) | ✅ done, NVS image byte-checked vs Espressif's tool |
 | 2b | `/firmware` (PlatformIO, pure ESP-IDF 5.5, ESP32-S3) | ✅ builds; detectors host-tested. ⏳ relay mesh, WireGuard, real-hardware test, power measurement |
 | 3 | `/android-app` (Kotlin + Compose), `/hardware-guides`, calibration schema, final docs | ⏳ |
 
-**Not yet verified:** the Docker images (`server/Dockerfile`, `vpn/Dockerfile`) and `docker compose up` have never been built, because the previous environment had no Docker. Build and run them early.
+**Releases:** the repo and its wiki are on GitHub (public). Pushing a `vX.Y.Z` tag makes CI run the server tests, build and push the multi-arch server and VPN images to GHCR, and attach `firmware-X.Y.Z.bin`, `-factory.bin` and `.sha256` files to a GitHub Release. v0.2.0 has no release (its firmware build failed before PlatformIO was pinned); v0.2.1 is the first full release.
+
+**Not yet verified:** CI builds the Docker images, but `docker compose up` has never been run end to end (no Docker on the dev machine so far). The firmware detector host tests need gcc, clang or ziglang locally; CI runs them.
 
 ## How to run things
 
@@ -85,6 +87,6 @@ First run: open `/admin`, accept the Terms, set a password, then use the **Simul
 - `/calibration-samples`: schema; samples must contain no speech or identifiable people.
 
 ## Open items for the owner
-- Create the private GitHub repo `neighborhood-triangulation-watch` under the owner's account, push, then open the repo's **Wiki** tab once and save a page, so the wiki repo exists. Publishing steps are in `docs/README.md`.
-- Set `UPDATE_REPO` and `IMAGE` in `.env` once the repo and container registry exist.
+- Set `IMAGE`, `VPN_IMAGE` and `UPDATE_REPO` in your own `.env` to the real GHCR paths and `owner/repo` (the repo keeps `your-org` placeholders on purpose).
+- `docs/wiki/` is the source of the GitHub Wiki: after changing a page, copy it to the wiki repo and push (see `docs/README.md`).
 - Get the Terms of Use reviewed by someone qualified before a wide release.
